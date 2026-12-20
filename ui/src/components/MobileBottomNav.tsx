@@ -37,7 +37,7 @@ export function MobileBottomNav({ nav, tabs, onLogout, onChangePassword }: Mobil
 
   return (
     <>
-      <nav className="mobile-bottom-nav" aria-label="Navigasi utama">
+      <nav className="mobile-bottom-nav" aria-label={t('a11y.main_nav')}>
         {primary.map((item) => {
           const isActive = leafMatches(item, location.pathname)
           return (

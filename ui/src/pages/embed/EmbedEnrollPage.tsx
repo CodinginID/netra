@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Loader2 } from 'lucide-react'
 import { useFaceDetection } from '@/hooks/useFaceDetection'
 import { useGuidedCapture, type CapturePhaseConfig } from '@/hooks/useGuidedCapture'
 import { useI18n } from '@/store/i18nStore'
+import { apiErrorMessage } from '@/api/apiError'
 import { AngleChips, EnrollCamera, EnrollPreviews, EnrollResult } from '@/pages/kiosk/EnrollParts'
 import '@/styles/selfenroll.css'
 
@@ -161,7 +162,7 @@ export function EmbedEnrollPage() {
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const msg = json.detail ?? json.error ?? t('embed.enroll_failed', { status: res.status })
+        const msg = apiErrorMessage(json, res.status)
         setPhase('error')
         setErrorMsg(msg)
         notifyParent(info?.return_origin, { type: 'enroll:error', message: msg })

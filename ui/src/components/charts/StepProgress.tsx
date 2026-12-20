@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { t } from '@/store/i18nStore'
 import '@/styles/charts.css'
 
 export interface Step {
@@ -20,7 +21,7 @@ export function StepProgress({ steps }: StepProgressProps) {
   const currentIdx = steps.findIndex((s) => !s.done)
 
   return (
-    <div className="step-progress" role="list" aria-label="Progres langkah">
+    <div className="step-progress" role="list" aria-label={t('a11y.step_progress')}>
       {steps.map((step, i) => {
         const isCurrent = i === currentIdx
         const stateCls = step.done

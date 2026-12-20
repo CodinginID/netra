@@ -1,3 +1,6 @@
+import { apiErrorMessage } from '@/api/apiError'
+import { t } from '@/store/i18nStore'
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 export type AttendanceAction = 'checkin' | 'checkout'
@@ -37,43 +40,7 @@ export async function postAttendance(
   })
 
   const json = await res.json().catch(() => ({}))
-
-  if (res.status === 404) {
-    throw new KioskError(
-      'not_recognized',
-      'Wajah belum terdaftar atau tidak cocok. Silakan hubungi admin untuk pendaftaran wajah.',
-    )
-  }
-  if (res.status === 409) {
-    throw new KioskError('duplicate', json.detail ?? 'Absensi sudah tercatat hari ini')
-  }
-  if (res.status === 422) {
-    const detail = json.error ?? json.detail ?? 'Validation error'
-    // Check if it's a FastAPI validation error (array of field errors)
-    if (Array.isArray(detail)) {
-      const fieldErrors = detail.map((e: any) => `${e.loc?.join('.')}: ${e.msg}`).join('; ')
-      throw new KioskError('server_error', `Validation error: ${fieldErrors}`)
-    }
-    // Map server-side validation reasons to clear, human messages.
-    const msg = String(detail).toLowerCase()
-    if (msg.includes('liveness')) {
-      throw new KioskError(
-        'liveness_failed',
-        'Verifikasi keaslian wajah gagal. Pastikan wajah asli (bukan foto/layar) menghadap kamera dengan pencahayaan cukup.',
-      )
-    }
-    if (msg.includes('empty image') || msg.includes('decode')) {
-      throw new KioskError('liveness_failed', 'Gambar tidak terbaca. Coba lagi.')
-    }
-    if (msg.includes('no face') || msg.includes('face not detected')) {
-      throw new KioskError('not_recognized', 'Wajah tidak terdeteksi. Posisikan wajah di tengah kamera.')
-    }
-    // Generic validation error
-    throw new KioskError('server_error', String(detail))
-  }
-  if (!res.ok) {
-    throw new KioskError('server_error', json.error ?? json.detail ?? `Server error (${res.status})`)
-  }
+  if (!res.ok) throw kioskErrorFrom(json, res.status)
 
   return json.data ?? json
 }
@@ -102,45 +69,26 @@ export async function postAutoAttendance(
   })
 
   const json = await res.json().catch(() => ({}))
-
-  if (res.status === 404) {
-    throw new KioskError(
-      'not_recognized',
-      'Wajah belum terdaftar atau tidak cocok. Silakan hubungi admin untuk pendaftaran wajah.',
-    )
-  }
-  if (res.status === 409) {
-    throw new KioskError('duplicate', json.detail ?? 'Absensi sudah tercatat hari ini')
-  }
-  if (res.status === 422) {
-    const detail = json.error ?? json.detail ?? 'Validation error'
-    // Check if it's a FastAPI validation error (array of field errors)
-    if (Array.isArray(detail)) {
-      const fieldErrors = detail.map((e: any) => `${e.loc?.join('.')}: ${e.msg}`).join('; ')
-      throw new KioskError('server_error', `Validation error: ${fieldErrors}`)
-    }
-    // Map server-side validation reasons to clear, human messages.
-    const msg = String(detail).toLowerCase()
-    if (msg.includes('liveness')) {
-      throw new KioskError(
-        'liveness_failed',
-        'Verifikasi keaslian wajah gagal. Pastikan wajah asli (bukan foto/layar) menghadap kamera dengan pencahayaan cukup.',
-      )
-    }
-    if (msg.includes('empty image') || msg.includes('decode')) {
-      throw new KioskError('liveness_failed', 'Gambar tidak terbaca. Coba lagi.')
-    }
-    if (msg.includes('no face') || msg.includes('face not detected')) {
-      throw new KioskError('not_recognized', 'Wajah tidak terdeteksi. Posisikan wajah di tengah kamera.')
-    }
-    // Generic validation error
-    throw new KioskError('server_error', String(detail))
-  }
-  if (!res.ok) {
-    throw new KioskError('server_error', json.error ?? json.detail ?? `Server error (${res.status})`)
-  }
+  if (!res.ok) throw kioskErrorFrom(json, res.status)
 
   return json.data ?? json
+}
+
+/** Map a failed punch to a kiosk error code plus a message in the UI language. */
+function kioskErrorFrom(json: { error?: unknown; detail?: unknown }, status: number): KioskError {
+  if (status === 404) return new KioskError('not_recognized', t('kiosk_error.not_enrolled'))
+  if (status === 409) return new KioskError('duplicate', t('kiosk_error.duplicate'))
+  if (status === 422) {
+    const reason = String(json.error ?? json.detail ?? '').toLowerCase()
+    if (reason.includes('liveness')) return new KioskError('liveness_failed', t('kiosk_error.liveness'))
+    if (reason.includes('empty image') || reason.includes('decode') || reason.includes('corrupt')) {
+      return new KioskError('liveness_failed', t('kiosk_error.unreadable'))
+    }
+    if (reason.includes('no face') || reason.includes('face not detected') || reason.includes('found 0')) {
+      return new KioskError('not_recognized', t('kiosk_error.no_face'))
+    }
+  }
+  return new KioskError('server_error', apiErrorMessage(json, status))
 }
 
 export class KioskError extends Error {

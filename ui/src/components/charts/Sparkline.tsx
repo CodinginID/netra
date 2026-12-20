@@ -1,3 +1,4 @@
+import { t } from '@/store/i18nStore'
 import '@/styles/charts.css'
 
 interface SparklineProps {
@@ -47,7 +48,7 @@ export function Sparkline({
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Tren 7 hari"
+      aria-label={t('a11y.trend_7d')}
       style={{ width, maxWidth: '100%' }}
     >
       <path className="sparkline__area" d={areaPath} fill={color} />

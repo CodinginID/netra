@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { useI18n } from '@/store/i18nStore'
+import { localeTag, useI18n } from '@/store/i18nStore'
 import '@/styles/charts.css'
 
 export interface HeatmapDay {
@@ -58,7 +58,7 @@ export function AttendanceHeatmap({ data, month = new Date() }: AttendanceHeatma
     return { background: `rgba(13, 148, 136, ${intensity.toFixed(2)})` }
   }
 
-  const monthLabel = firstDay.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+  const monthLabel = firstDay.toLocaleDateString(localeTag(), { month: 'long', year: 'numeric' })
 
   return (
     <div className="heatmap">

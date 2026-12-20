@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Search, TrendingDown, TrendingUp } from 'lucide-react'
-import { useI18n } from '@/store/i18nStore'
+import { localeTag, useI18n } from '@/store/i18nStore'
 import { useUsageByTenant } from '@/hooks/useApiQueries'
 import { type TenantUsageRow } from '@/api/adminApi'
 import { Chip, PageHead, formatNumber } from './saShared'
@@ -12,7 +12,7 @@ const STALE_AFTER_DAYS = 2
 function formatDate(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '-'
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 function daysSince(iso: string): number {

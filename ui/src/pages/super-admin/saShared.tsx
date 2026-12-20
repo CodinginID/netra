@@ -5,6 +5,7 @@ import { withTenantScope } from '@/api/adminApi'
 import { queryKeys, useTenantScope } from '@/hooks/useApiQueries'
 import { useAuthStore } from '@/store/authStore'
 import '@/styles/pages/super-admin.css'
+import { localeTag } from '@/store/i18nStore'
 
 /** Mockup tone keys: g = success, w = warning, r = danger, b = brand, m = muted. */
 export type Tone = 'g' | 'w' | 'r' | 'b' | 'm'
@@ -156,11 +157,11 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '-'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '-'
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatCurrency(amount: number, currency: string = 'IDR'): string {
-  return new Intl.NumberFormat('id-ID', {
+  return new Intl.NumberFormat(localeTag(), {
     style: 'currency',
     currency,
     minimumFractionDigits: 0,
@@ -169,7 +170,7 @@ export function formatCurrency(amount: number, currency: string = 'IDR'): string
 }
 
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat('id-ID').format(n)
+  return new Intl.NumberFormat(localeTag()).format(n)
 }
 
 /** Local calendar date as YYYY-MM-DD (not UTC — "today" means the user's today). */

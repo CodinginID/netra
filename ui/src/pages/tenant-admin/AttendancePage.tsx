@@ -6,8 +6,9 @@ import { EmptyState } from '@/components/EmptyState'
 import { useToast } from '@/components/Toast'
 import { useI18n } from '@/store/i18nStore'
 import { exportAttendanceUrl, type AttendanceOut, type AttendanceLocation } from '@/api/adminApi'
+import { readApiError } from '@/api/apiError'
 import { Pagination } from '@/components/Pagination'
-import { useAttendance, useDevices, useUsers } from '@/hooks/useApiQueries'
+import { useAttendance, useDevices, useTenantScope, useUsers } from '@/hooks/useApiQueries'
 import {
   Chip, DateButton, PageHead, Pills, SearchBox, StatCard, StatRow, Who, localeTag, type Tone,
 } from './PeopleUi'
@@ -62,6 +63,7 @@ export function AttendancePage() {
   const tag = localeTag(locale)
   const { show } = useToast()
   const token = useAuthStore((s) => s.accessToken)
+  const tenantScope = useTenantScope()
 
   const [fromDate, setFromDate] = useState(today())
   const [toDate, setToDate] = useState(today())
@@ -92,8 +94,10 @@ export function AttendancePage() {
     if (!token) return
     try {
       const url = exportAttendanceUrl(fromDate, toDate, 'csv')
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      if (!res.ok) throw new Error(`Export failed (${res.status})`)
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+      if (tenantScope) headers['X-Tenant-Id'] = tenantScope
+      const res = await fetch(url, { headers })
+      if (!res.ok) throw new Error(await readApiError(res))
       const blob = await res.blob()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)

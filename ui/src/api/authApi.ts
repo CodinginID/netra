@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/api/apiError'
 import type { ApiResponse, AuthTokens, LoginRequest } from '@/types/auth'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
@@ -9,7 +10,7 @@ export async function checkEmailApi(email: string): Promise<boolean> {
     body: JSON.stringify({ email }),
   })
   const json: ApiResponse<{ exists: boolean }> = await res.json()
-  if (!res.ok) throw new Error(json.error ?? 'Request failed')
+  if (!res.ok) throw new Error(apiErrorMessage(json, res.status))
   return json.data?.exists ?? false
 }
 
@@ -23,7 +24,7 @@ export async function loginApi(payload: LoginRequest): Promise<AuthTokens> {
   const json: ApiResponse<AuthTokens> = await res.json()
 
   if (!res.ok || json.error || !json.data) {
-    throw new Error(json.error ?? 'Login failed')
+    throw new Error(apiErrorMessage(json, res.status))
   }
 
   return json.data
@@ -38,7 +39,7 @@ export async function refreshApi(refreshToken: string): Promise<AuthTokens> {
   })
   const json: ApiResponse<AuthTokens> = await res.json().catch(() => ({ data: null, error: 'parse' }))
   if (!res.ok || json.error || !json.data) {
-    throw new Error(json.error ?? 'Refresh failed')
+    throw new Error(apiErrorMessage(json, res.status))
   }
   return json.data
 }
@@ -56,6 +57,6 @@ export async function changePasswordApi(
   })
   const json: ApiResponse<unknown> = await res.json().catch(() => ({ data: null, error: 'parse' }))
   if (!res.ok || json.error) {
-    throw new Error(json.error ?? 'Gagal mengubah password')
+    throw new Error(apiErrorMessage(json, res.status))
   }
 }

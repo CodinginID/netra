@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Download, ListChecks } from 'lucide-react'
 import { exportAttendanceUrl, listTenants, type AttendanceOut } from '@/api/adminApi'
+import { readApiError } from '@/api/apiError'
 import { queryKeys, useAttendance, useDailyStatus, useOnboardingStatus } from '@/hooks/useApiQueries'
 import { useAuthStore } from '@/store/authStore'
-import { useI18n } from '@/store/i18nStore'
+import { localeTag, useI18n } from '@/store/i18nStore'
 import { useToast } from '@/components/Toast'
 import { EmptyState } from '@/components/EmptyState'
 import { OnboardingBanner } from '@/components/OnboardingBanner'
@@ -114,7 +115,7 @@ export function TenantAdminHomePage() {
       const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
       if (tenantId) headers['X-Tenant-Id'] = tenantId
       const res = await fetch(exportAttendanceUrl(today, today, 'csv'), { headers })
-      if (!res.ok) throw new Error(`Export failed (${res.status})`)
+      if (!res.ok) throw new Error(await readApiError(res))
       const blob = await res.blob()
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
@@ -140,7 +141,7 @@ export function TenantAdminHomePage() {
 
   const feedRow = (a: AttendanceOut) => {
     const name = names.get(a.user_id) ?? a.user_id.slice(0, 8)
-    const time = new Date(a.occurred_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    const time = new Date(a.occurred_at).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
     const action = a.type === 'check_in' ? t('tenant_home.feed_in') : t('tenant_home.feed_out')
     const tone: Tone = a.status === 'on_time' ? 'g' : 'w'
     return (
@@ -161,6 +162,7 @@ export function TenantAdminHomePage() {
       )}
       {showWizard && (
         <OnboardingWizard
+          base={base}
           onClose={() => setShowWizard(false)}
           onComplete={() => {
             setShowWizard(false)

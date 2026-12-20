@@ -20,7 +20,7 @@ function formatTime(iso: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 function formatDate(ymd: string, tag: string, long: boolean): string {

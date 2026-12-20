@@ -42,6 +42,11 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return value
 }
 
+/** BCP 47 tag for dates and numbers in the given (default: current) UI language. */
+export function localeTag(locale: Locale = useI18nStore.getState().locale): string {
+  return locale === 'en' ? 'en-GB' : 'id-ID'
+}
+
 /** Hook that returns `{ t, locale, setLocale }` for component use. */
 export function useI18n() {
   const locale = useI18nStore((s) => s.locale)

@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useToast } from '@/components/Toast'
-import { useI18n } from '@/store/i18nStore'
+import { localeTag, useI18n } from '@/store/i18nStore'
 import { useSubscription, useInvoices, useUsageSnapshots } from '@/hooks/useApiQueries'
 import { useUpdateInvoice } from '@/hooks/useApiMutations'
 import { type InvoiceOut, type SubscriptionOut, type UsageSnapshotOut } from '@/api/adminApi'
@@ -10,7 +10,7 @@ import '@/styles/pages/ops-common.css'
 import '@/styles/pages/billing.css'
 
 function formatCurrency(amount: number, currency: string = 'IDR'): string {
-  return new Intl.NumberFormat('id-ID', {
+  return new Intl.NumberFormat(localeTag(), {
     style: 'currency',
     currency,
     minimumFractionDigits: 0,

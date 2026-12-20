@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
   Monitor,
@@ -8,120 +9,45 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { useAuthStore } from '@/store/authStore'
 import { useToast } from '@/components/Toast'
 import { useI18n } from '@/store/i18nStore'
-import { completeOnboarding } from '@/api/adminApi'
+import { useCompleteOnboarding } from '@/hooks/useApiMutations'
 
 interface OnboardingWizardProps {
+  /** Route prefix of the tenant pages: '/tenant', or '/admin/tenants/<id>' for a super admin. */
+  base: string
   onClose: () => void
   onComplete: () => void
 }
 
 type StepKey = 'welcome' | 'schedule' | 'device' | 'users' | 'test'
 
+/** Copy lives in the locale files under `wizard.<key>.*`; `count` is how many
+ * instruction lines (`wizard.<key>.s1` … `sN`) the step has. */
 interface StepDef {
   key: StepKey
   icon: typeof CalendarDays
-  title: string
-  description: string
-  instructionTitle: string
-  steps: string[]
-  cta?: string
-  ctaLink?: string
+  count: number
+  /** Tenant page the step's button opens, relative to `base`. */
+  page?: string
 }
 
 const STEPS: StepDef[] = [
-  {
-    key: 'welcome',
-    icon: GraduationCap,
-    title: 'Selamat Datang di Netra!',
-    description:
-      'Netra adalah sistem absensi berbasis pengenalan wajah yang membantu Anda mengelola kehadiran karyawan secara akurat dan real-time.',
-    instructionTitle: 'Untuk memulai, pastikan Anda sudah:',
-    steps: [
-      'Membuat jadwal shift atau sesi kerja',
-      'Mendaftarkan perangkat kiosk untuk absensi',
-      'Menambahkan pengguna dan melakukan enrollment wajah',
-      'Menguji absensi di halaman Kehadiran',
-    ],
-  },
-  {
-    key: 'schedule',
-    icon: CalendarDays,
-    title: 'Buat Jadwal Kehadiran',
-    description:
-      'Jadwal menentukan kapan karyawan dianggap hadir tepat waktu, terlambat, atau pulang cepat.',
-    instructionTitle: 'Buat jadwal di halaman Jadwal:',
-    steps: [
-      'Buka menu Jadwal di sidebar kiri',
-      'Klik "Tambah Jadwal" di kanan atas',
-      'Pilih tipe Shift (default: 08:00–17:00, toleransi 15 menit)',
-      'Atau pilih tipe Sesi untuk jadwal fleksibel',
-      'Centang "Jadwal Default" agar otomatis diterapkan',
-    ],
-    cta: 'Buka Jadwal',
-    ctaLink: '/tenant/schedules',
-  },
-  {
-    key: 'device',
-    icon: Monitor,
-    title: 'Daftarkan Perangkat Kiosk',
-    description:
-      'Setiap perangkat yang digunakan untuk absensi harus didaftarkan terlebih dahulu. Setelah didaftarkan, Anda akan mendapatkan token yang digunakan di perangkat kiosk.',
-    instructionTitle: 'Daftarkan perangkat di halaman Perangkat:',
-    steps: [
-      'Buka menu Perangkat di sidebar kiri',
-      'Klik "Daftarkan Perangkat" di kanan atas',
-      'onboarding.device_step_name',
-      'Salin token yang ditampilkan — token hanya muncul sekali',
-      'Gunakan token tersebut pada konfigurasi kiosk',
-    ],
-    cta: 'Buka Perangkat',
-    ctaLink: '/tenant/devices',
-  },
-  {
-    key: 'users',
-    icon: Users,
-    title: 'Tambah Pengguna & Enrollment Wajah',
-    description:
-      'Tambahkan pengguna ke sistem dan lakukan enrollment wajah agar mereka bisa absen menggunakan pengenalan wajah.',
-    instructionTitle: 'Tambah pengguna di halaman Pengguna:',
-    steps: [
-      'Buka menu Pengguna di sidebar kiri',
-      'Klik "Tambah Pengguna" di kanan atas',
-      'Isi nama lengkap, username, dan password',
-      'Setelah dibuat, buka halaman Enrollment untuk mendaftarkan wajah',
-      'Pastikan foto wajah jelas dan pencahayaan cukup',
-    ],
-    cta: 'Buka Pengguna',
-    ctaLink: '/tenant/users',
-  },
-  {
-    key: 'test',
-    icon: CheckCircle2,
-    title: 'Uji Absensi',
-    description:
-      'Setelah semua siap, uji proses absensi untuk memastikan semuanya berfungsi dengan baik.',
-    instructionTitle: 'Uji absensi di halaman Kehadiran:',
-    steps: [
-      'Buka menu Kehadiran di sidebar kiri',
-      'Pastikan perangkat kiosk sudah aktif',
-      'Minta salah satu pengguna untuk mencoba absen',
-      'onboarding.test_step_check',
-      'Jika ada masalah, periksa kembali jadwal dan enrollment',
-    ],
-    cta: 'Buka Kehadiran',
-    ctaLink: '/tenant/attendance',
-  },
+  { key: 'welcome', icon: GraduationCap, count: 4 },
+  { key: 'schedule', icon: CalendarDays, count: 5, page: 'schedules' },
+  { key: 'device', icon: Monitor, count: 5, page: 'devices' },
+  { key: 'users', icon: Users, count: 5, page: 'users' },
+  { key: 'test', icon: CheckCircle2, count: 5, page: 'attendance' },
 ]
 
-export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps) {
+export function OnboardingWizard({ base, onClose, onComplete }: OnboardingWizardProps) {
+  const navigate = useNavigate()
   const [step, setStep] = useState(0)
-  const [completing, setCompleting] = useState(false)
   const { t } = useI18n()
-  const token = useAuthStore((s) => s.accessToken)
   const toast = useToast()
+  // Scoped mutation: a super admin acting inside a tenant sends X-Tenant-Id.
+  const complete = useCompleteOnboarding()
+  const completing = complete.isPending
   const current = STEPS[step]
 
   function handleNext() {
@@ -136,23 +62,19 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
     }
   }
 
-  async function handleComplete() {
-    if (!token) return
-    setCompleting(true)
-    try {
-      await completeOnboarding(token)
-      toast.show('Setup selesai! Selamat menggunakan Netra.', 'success')
-      onComplete()
-    } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Gagal menyimpan setup', 'error')
-    } finally {
-      setCompleting(false)
-    }
+  function handleComplete() {
+    complete.mutate(undefined, {
+      onSuccess: () => {
+        toast.show(t('onboarding.complete_title'), 'success')
+        onComplete()
+      },
+      onError: (err) => toast.show(err instanceof Error ? err.message : t('onboarding.save_failed'), 'error'),
+    })
   }
 
-  function handleCtaClick(link: string) {
+  function handleCtaClick(page: string) {
     onClose()
-    window.location.hash = link
+    navigate(`${base}/${page}`)
   }
 
   function handleBackdropKeyDown(e: React.KeyboardEvent) {
@@ -184,7 +106,7 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
 
         {/* Step counter */}
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-muted)', marginBottom: 4 }}>
-          Langkah {step + 1} dari {STEPS.length}
+          {t('wizard.progress', { step: step + 1, total: STEPS.length })}
         </div>
 
         {/* Icon + Title */}
@@ -204,13 +126,13 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
             <current.icon size={20} color="var(--color-brand)" />
           </div>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--color-text)' }}>
-            {current.title}
+            {t(`wizard.${current.key}.title`)}
           </h3>
         </div>
 
         {/* Description */}
         <p style={{ margin: '0 0 20px', fontSize: 14, lineHeight: 1.6, color: 'var(--color-text-secondary)' }}>
-          {current.description}
+          {t(`wizard.${current.key}.desc`)}
         </p>
 
         {/* Instruction card */}
@@ -224,20 +146,20 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-text)', marginBottom: 10 }}>
-            {current.instructionTitle}
+            {t(`wizard.${current.key}.intro`)}
           </div>
           <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.8, color: 'var(--color-text-secondary)' }}>
-            {current.steps.map((s, i) => (
-              <li key={i}>{s.includes('.') ? t(s) : s}</li>
+            {Array.from({ length: current.count }, (_, i) => (
+              <li key={i}>{t(`wizard.${current.key}.s${i + 1}`)}</li>
             ))}
           </ol>
-          {current.cta && current.ctaLink && (
+          {current.page && (
             <button
               className="btn btn-primary"
               style={{ marginTop: 14, fontSize: 13 }}
-              onClick={() => handleCtaClick(current.ctaLink!)}
+              onClick={() => handleCtaClick(current.page!)}
             >
-              {current.cta}
+              {t(`wizard.${current.key}.cta`)}
             </button>
           )}
         </div>
@@ -249,18 +171,18 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
             onClick={onClose}
             style={{ fontSize: 13 }}
           >
-            Lewati
+            {t('wizard.skip')}
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {step > 0 && (
               <button className="btn btn-ghost" onClick={handlePrev} style={{ fontSize: 13 }}>
                 <ChevronLeft size={16} />
-                Sebelumnya
+                {t('wizard.prev')}
               </button>
             )}
             {step < STEPS.length - 1 ? (
               <button className="btn btn-primary" onClick={handleNext} style={{ fontSize: 13 }}>
-                Selanjutnya
+                {t('wizard.next')}
                 <ChevronRight size={16} />
               </button>
             ) : (
@@ -270,7 +192,7 @@ export function OnboardingWizard({ onClose, onComplete }: OnboardingWizardProps)
                 disabled={completing}
                 style={{ fontSize: 13 }}
               >
-                {completing ? 'Menyimpan...' : 'Selesai'}
+                {completing ? t('wizard.saving') : t('wizard.finish')}
               </button>
             )}
           </div>

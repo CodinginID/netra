@@ -17,9 +17,7 @@ export function initials(name: string | null | undefined): string {
   return (first + last).toUpperCase()
 }
 
-export function localeTag(locale: string): string {
-  return locale === 'en' ? 'en-GB' : 'id-ID'
-}
+export { localeTag } from '@/store/i18nStore'
 
 export function PageHead({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (

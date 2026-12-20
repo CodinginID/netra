@@ -1,4 +1,5 @@
 import { getApiTenantContext } from '@/api/adminApi'
+import { apiErrorMessage, readApiError } from '@/api/apiError'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -21,9 +22,7 @@ export async function fetchUsers(accessToken: string): Promise<UserItem[]> {
   const res = await fetch(`${API_BASE}/users?page=1&limit=1000`, {
     headers: makeHeaders(accessToken),
   })
-  if (!res.ok) {
-    throw new Error(`Failed to fetch users (${res.status})`)
-  }
+  if (!res.ok) throw new Error(await readApiError(res))
   const json = await res.json()
   // Tolerate every shape: plain array, { data: [...] }, or paginated
   // { data: { items: [...] } } (current backend).
@@ -39,10 +38,7 @@ export async function grantConsent(accessToken: string, userId: string): Promise
     headers: makeHeaders(accessToken, { 'Content-Type': 'application/json' }),
     body: JSON.stringify({ user_id: userId, granted: true, purpose: 'biometric_attendance' }),
   })
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}))
-    throw new Error(json.detail ?? json.error ?? `Gagal menyimpan consent (${res.status})`)
-  }
+  if (!res.ok) throw new Error(await readApiError(res))
 }
 
 export interface EnrollmentResult {
@@ -66,12 +62,7 @@ export async function selfEnrollFace(
 
   const json = await res.json().catch(() => ({}))
 
-  if (res.status === 403) {
-    throw new Error(json.detail ?? json.error ?? 'Consent belum diberikan (403)')
-  }
-  if (!res.ok) {
-    throw new Error(json.detail ?? json.error ?? `Enrollment failed (${res.status})`)
-  }
+  if (!res.ok) throw new Error(apiErrorMessage(json, res.status))
 
   return json.data ?? json
 }
@@ -90,8 +81,7 @@ export async function selfEnrollMultiAngle(
   })
 
   const json = await res.json().catch(() => ({}))
-  if (res.status === 403) throw new Error(json.detail ?? 'Consent belum diberikan (403)')
-  if (!res.ok) throw new Error(json.detail ?? `Enrollment failed (${res.status})`)
+  if (!res.ok) throw new Error(apiErrorMessage(json, res.status))
   return json.data ?? json
 }
 
@@ -110,8 +100,7 @@ export async function enrollFaceMulti(
     body: form,
   })
   const json = await res.json().catch(() => ({}))
-  if (res.status === 403) throw new Error(json.detail ?? 'Consent belum diberikan (403)')
-  if (!res.ok) throw new Error(json.detail ?? `Enrollment failed (${res.status})`)
+  if (!res.ok) throw new Error(apiErrorMessage(json, res.status))
   return json.data ?? json
 }
 
@@ -132,12 +121,7 @@ export async function enrollFace(
 
   const json = await res.json().catch(() => ({}))
 
-  if (res.status === 403) {
-    throw new Error(json.detail ?? json.error ?? 'Consent belum diberikan (403)')
-  }
-  if (!res.ok) {
-    throw new Error(json.detail ?? json.error ?? `Enrollment failed (${res.status})`)
-  }
+  if (!res.ok) throw new Error(apiErrorMessage(json, res.status))
 
   return json.data ?? json
 }
