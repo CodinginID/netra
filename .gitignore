@@ -71,3 +71,4 @@ __pycache__
 .worktrees/
 .superpowers/
 
+*.tsbuildinfo
