@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Camera, CameraOff, Eye, Settings, ShieldAlert, Volume2, VolumeX, WifiOff, XCircle } from 'lucide-react'
-import type { AttendanceResult } from '@/api/kioskApi'
+import type { AttendanceResult, KioskError } from '@/api/kioskApi'
 import { useI18n } from '@/store/i18nStore'
 
 type T = (key: string, vars?: Record<string, string | number>) => string
 
-export type KioskErrorCode = 'not_recognized' | 'liveness_failed' | 'duplicate' | 'server_error'
+export type KioskErrorCode = KioskError['code']
 export type RingTone = 'idle' | 'face' | 'busy' | 'ok' | 'warn' | 'bad'
 
 const dateLocale = (locale: string) => (locale === 'en' ? 'en-GB' : 'id-ID')
@@ -45,14 +45,24 @@ export function ringToneFor(result: AttendanceResult | undefined, status: string
   return hasFace ? 'face' : 'idle'
 }
 
-export function KioskTopBar({ time, date, onSetup, t }: { time: string; date: string; onSetup: () => void; t: T }) {
+interface TopBarProps {
+  time: string
+  date: string
+  t: T
+  /** Replaces the generic subtitle, e.g. the link's tenant and label. */
+  subtitle?: string
+  /** Device-token setup; omitted on screens that need no setup. */
+  onSetup?: () => void
+}
+
+export function KioskTopBar({ time, date, onSetup, t, subtitle }: TopBarProps) {
   return (
     <header className="kiosk-top">
       <div className="kiosk-top-brand">
         <span className="kiosk-top-logo" aria-hidden="true"><Eye size={22} strokeWidth={2.4} /></span>
         <div>
           <div className="kiosk-top-name">Netra</div>
-          <div className="kiosk-top-sub">{t('kiosk.subtitle')}</div>
+          <div className="kiosk-top-sub">{subtitle ?? t('kiosk.subtitle')}</div>
         </div>
       </div>
       <div className="kiosk-top-right">
@@ -60,9 +70,11 @@ export function KioskTopBar({ time, date, onSetup, t }: { time: string; date: st
           <div className="kiosk-top-time">{time}</div>
           <div className="kiosk-top-date">{date}</div>
         </div>
-        <button type="button" className="kiosk-setup-btn" onClick={onSetup} aria-label={t('kiosk.setup')} title={t('kiosk.setup')}>
-          <Settings size={18} />
-        </button>
+        {onSetup && (
+          <button type="button" className="kiosk-setup-btn" onClick={onSetup} aria-label={t('kiosk.setup')} title={t('kiosk.setup')}>
+            <Settings size={18} />
+          </button>
+        )}
       </div>
     </header>
   )
@@ -114,14 +126,30 @@ function Pill({ on, children, onClick, label }: { on: boolean; children: React.R
     : <span className="kiosk-pill">{body}</span>
 }
 
-interface PillsProps { t: T; autoScan: boolean; tokenOk: boolean; offline: boolean; voiceMuted: boolean; toggleVoice: () => void }
+interface PillsProps {
+  t: T
+  autoScan: boolean
+  tokenOk: boolean
+  offline: boolean
+  voiceMuted: boolean
+  toggleVoice: () => void
+  credKind?: 'device' | 'link' | 'self'
+}
 
-export function KioskPills({ t, autoScan, tokenOk, offline, voiceMuted, toggleVoice }: PillsProps) {
+// Status pill wording per credential: token, link or signed-in session.
+const CRED_PILL: Record<NonNullable<PillsProps['credKind']>, [string, string]> = {
+  device: ['kiosk.token_active_status', 'kiosk.no_token_status'],
+  link: ['kiosk.link_active_status', 'kiosk.link_inactive_status'],
+  self: ['kiosk.session_active_status', 'kiosk.session_inactive_status'],
+}
+
+export function KioskPills({ t, autoScan, tokenOk, offline, voiceMuted, toggleVoice, credKind = 'device' }: PillsProps) {
+  const [okKey, missingKey] = CRED_PILL[credKind]
   return (
     <div className="kiosk-pills">
       <Pill on={autoScan}>{autoScan ? t('kiosk.auto_scan') : t('kiosk.manual_mode')}</Pill>
       <Pill on={tokenOk && !offline}>
-        {offline ? t('kiosk.offline_pill') : tokenOk ? t('kiosk.token_active_status') : t('kiosk.no_token_status')}
+        {offline ? t('kiosk.offline_pill') : tokenOk ? t(okKey) : t(missingKey)}
       </Pill>
       <Pill on={!voiceMuted} onClick={toggleVoice} label={voiceMuted ? t('kiosk.enable_voice') : t('kiosk.disable_voice')}>
         {voiceMuted ? t('kiosk.voice_off') : t('kiosk.voice_on')}

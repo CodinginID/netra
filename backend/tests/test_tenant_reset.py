@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app.db.session import SessionFactory, _set_tenant
 from app.models import AttendanceRecord, AuditLog, Device, FaceEmbedding, Role, Tenant, User
-from tests.test_recognition import _create_user, _grant_consent, _token
+from tests.test_recognition import _create_user, _enable_device_tokens, _grant_consent, _token
 
 FACE = b"face::reset::alice"
 
@@ -46,6 +46,7 @@ async def _seed_tenant(client: AsyncClient, ohdr: dict, slug: str) -> str:
         files={"image": ("a.jpg", FACE, "image/jpeg")},
     )
     assert enroll.status_code == 201, enroll.text
+    await _enable_device_tokens(client, hdr)
     dev = await client.post("/api/v1/devices", headers=hdr, json={"name": "Kiosk"})
     assert dev.status_code == 201, dev.text
     punch = await client.post(

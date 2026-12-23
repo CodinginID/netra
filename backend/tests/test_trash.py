@@ -12,7 +12,7 @@ from httpx import AsyncClient
 
 from app.models import Device, Schedule, Tenant, User
 from app.services.soft_delete import hard_delete
-from tests.test_recognition import _create_user, _onboard, _token
+from tests.test_recognition import _create_user, _enable_device_tokens, _onboard, _token
 
 
 @dataclass
@@ -33,6 +33,7 @@ class _TenantAdmin:
         )
 
     async def _create_device(self, name: str) -> SimpleNamespace:
+        await _enable_device_tokens(self.client, self.headers)
         return await self._post("/api/v1/devices", {"name": name})
 
     async def _create_schedule(self, name: str) -> SimpleNamespace:

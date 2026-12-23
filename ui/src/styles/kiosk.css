@@ -393,3 +393,22 @@
 @media (prefers-reduced-motion: reduce) {
   .kiosk-ring, .kiosk-card, .kiosk-countdown-fill { animation: none !important; transition: none !important; }
 }
+
+/* Self check-in: leave the screen once the punch is recorded. */
+.kiosk-done-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 3;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 28px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--color-brand-dark);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kiosk-done-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

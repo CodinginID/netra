@@ -64,7 +64,16 @@ async def _grant_consent(client: AsyncClient, hdr: dict, user_id: str) -> None:
     assert resp.status_code == 201, resp.text
 
 
+async def _enable_device_tokens(client: AsyncClient, hdr: dict) -> None:
+    """Device tokens are opt-in per tenant; switch them on for kiosk tests."""
+    cfg = (await client.get("/api/v1/tenants/me/config", headers=hdr)).json()["data"]
+    cfg["kiosk"]["device_tokens_enabled"] = True
+    resp = await client.put("/api/v1/tenants/me/config", headers=hdr, json=cfg)
+    assert resp.status_code == 200, resp.text
+
+
 async def _device_token(client: AsyncClient, hdr: dict, name: str = "Kiosk") -> str:
+    await _enable_device_tokens(client, hdr)
     resp = await client.post("/api/v1/devices", headers=hdr, json={"name": name})
     assert resp.status_code == 201, resp.text
     return resp.json()["data"]["token"]

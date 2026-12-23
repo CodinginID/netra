@@ -1,6 +1,7 @@
 import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { DashboardLayout } from '@/components/DashboardLayout'
 import { tenantNav, tenantMobileTabs, platformNav, platformMobileTabs } from '@/components/nav/navConfig'
+import { useTenantConfig } from '@/hooks/useAttendanceLinks'
 import { useI18n } from '@/store/i18nStore'
 
 /**
@@ -18,7 +19,9 @@ export function SuperAdminDashboard() {
   const { t } = useI18n()
 
   const base = tenantId ? `/admin/tenants/${tenantId}` : null
-  const nav = base ? tenantNav(base, base) : platformNav()
+  const { data: config } = useTenantConfig(!!tenantId)
+  const devices = !!config?.kiosk?.device_tokens_enabled
+  const nav = base ? tenantNav(base, base, { devices }) : platformNav()
   const mobileTabs = base ? tenantMobileTabs(base, base) : platformMobileTabs()
 
   // Derive title from context

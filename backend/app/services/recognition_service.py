@@ -1,4 +1,4 @@
-"""Enrollment & 1:N identification — the core of face-recognition attendance.
+"""Enrollment, 1:N identification and 1:1 verification — the core of face-recognition attendance.
 
 Tenant isolation is enforced by RLS on ``face_embeddings`` (the caller's session
 is already tenant-bound), so a similarity search can never match another
@@ -200,3 +200,41 @@ async def identify(
     if not accepted:
         return None
     return Match(user_id=user_id, similarity=similarity)
+
+
+async def verify(
+    session: AsyncSession,
+    user_id: str,
+    image: bytes,
+    *,
+    threshold: float | None = None,
+    engine: FaceEngine | None = None,
+) -> Match | None:
+    """1:1 check: does ``image`` match one of ``user_id``'s enrolled faces?
+
+    Used when a signed-in user punches for themself — only their own
+    embeddings are compared, so the result can never name someone else.
+    """
+    eng = engine or get_face_engine()
+    query_vec = await asyncio.to_thread(eng.embed, image)
+    min_sim = settings.match_threshold if threshold is None else threshold
+
+    distance = FaceEmbedding.vector.cosine_distance(query_vec).label("distance")
+    dist = (
+        await session.execute(
+            select(distance).where(FaceEmbedding.user_id == user_id).order_by(distance).limit(1)
+        )
+    ).scalar_one_or_none()
+    if dist is None:
+        log.info("verify_not_enrolled", user_id=user_id)
+        return None
+    similarity = 1.0 - float(dist)
+    accepted = similarity >= min_sim
+    log.info(
+        "verify_result",
+        user_id=user_id,
+        similarity=round(similarity, 4),
+        threshold=min_sim,
+        accepted=accepted,
+    )
+    return Match(user_id=user_id, similarity=similarity) if accepted else None

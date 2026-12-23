@@ -7,6 +7,8 @@ from fastapi import APIRouter
 from app.api.v1 import (
     api_keys,
     attendance,
+    attendance_links,
+    attendance_punch,
     auth,
     billing,
     consent,
@@ -37,7 +39,9 @@ api_router.include_router(consent.router)
 api_router.include_router(devices.router)
 api_router.include_router(schedules.router)
 api_router.include_router(enrollment.router)
+api_router.include_router(attendance_punch.router)
 api_router.include_router(attendance.router)
+api_router.include_router(attendance_links.router)
 api_router.include_router(reports.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(api_keys.router)

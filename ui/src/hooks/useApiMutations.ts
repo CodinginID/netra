@@ -13,7 +13,7 @@ import { queryKeys, useTenantScope } from './useApiQueries'
  * carries the scope explicitly, and the backend rejects the request outright if
  * one is missing.
  */
-function useScopedCall() {
+export function useScopedCall() {
   const token = useAuthStore((s) => s.accessToken)
   const tenantId = useTenantScope()
   return <T,>(fn: (token: string) => Promise<T>): Promise<T> =>

@@ -1,0 +1,108 @@
+"""Attendance links — shareable, expiring punch URLs scoped to one tenant.
+
+A link replaces the registered kiosk device: the admin creates it, opens the
+URL on any screen, and everyone in the tenant can punch there. Only the token
+hash is stored; the plaintext is returned once on creation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import generate_attendance_link_token, hash_attendance_link_token
+from app.models import AttendanceLink, Tenant, TenantStatus
+
+
+class LinkInvalidError(Exception):
+    """Unknown, revoked or expired link — or its tenant is no longer active."""
+
+
+@dataclass(frozen=True)
+class ResolvedLink:
+    link_id: str
+    tenant_id: str
+    tenant_name: str
+    label: str
+    expires_at: datetime
+
+
+async def create(
+    session: AsyncSession,
+    tenant_id: str,
+    *,
+    label: str,
+    expires_in_days: int,
+    created_by: str,
+) -> tuple[AttendanceLink, str]:
+    """Create a link; return it with the plaintext token (never stored)."""
+    token = generate_attendance_link_token()
+    link = AttendanceLink(
+        tenant_id=tenant_id,
+        label=label.strip(),
+        token_hash=hash_attendance_link_token(token),
+        expires_at=datetime.now(UTC) + timedelta(days=expires_in_days),
+        created_by=created_by,
+    )
+    session.add(link)
+    await session.flush()
+    return link, token
+
+
+async def list_links(session: AsyncSession, tenant_id: str) -> list[AttendanceLink]:
+    rows = await session.execute(
+        select(AttendanceLink)
+        .where(AttendanceLink.tenant_id == tenant_id)
+        .order_by(AttendanceLink.created_at.desc())
+    )
+    return list(rows.scalars())
+
+
+async def revoke(session: AsyncSession, tenant_id: str, link_id: str) -> AttendanceLink | None:
+    """Revoke a link (idempotent). None when it is not this tenant's link."""
+    link = (
+        await session.execute(
+            select(AttendanceLink).where(
+                AttendanceLink.id == link_id, AttendanceLink.tenant_id == tenant_id
+            )
+        )
+    ).scalar_one_or_none()
+    if link is not None and link.revoked_at is None:
+        link.revoked_at = datetime.now(UTC)
+        await session.flush()
+    return link
+
+
+async def resolve(session: AsyncSession, token: str, *, touch: bool) -> ResolvedLink:
+    """Look a link up by token on a platform-context session.
+
+    The tenant is unknown until the row is found, so the caller's session must
+    hold the platform grant. ``touch`` records the use as a heartbeat.
+    """
+    row = (
+        await session.execute(
+            select(AttendanceLink, Tenant)
+            .join(Tenant, Tenant.id == AttendanceLink.tenant_id)
+            .where(AttendanceLink.token_hash == hash_attendance_link_token(token))
+        )
+    ).first()
+    if row is None:
+        raise LinkInvalidError("Invalid attendance link")
+    link, tenant = row
+    now = datetime.now(UTC)
+    if link.revoked_at is not None or link.expires_at <= now:
+        raise LinkInvalidError("Attendance link expired or revoked")
+    if tenant.deleted_at is not None or tenant.status != TenantStatus.active:
+        raise LinkInvalidError("Attendance link expired or revoked")
+    if touch:
+        link.last_used_at = now
+    return ResolvedLink(
+        link_id=link.id,
+        tenant_id=link.tenant_id,
+        tenant_name=tenant.name,
+        label=link.label,
+        expires_at=link.expires_at,
+    )

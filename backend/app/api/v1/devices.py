@@ -18,8 +18,15 @@ from app.api.deps import Principal, get_db, require_tenant_admin
 from app.core.logging import get_logger
 from app.core.security import generate_device_token, hash_device_token
 from app.models import Device, DeviceStatus
-from app.schemas import DeviceCreate, DeviceOut, DeviceRegistered, DeviceUpdate, Envelope
-from app.services import audit_service
+from app.schemas import (
+    DeviceCreate,
+    DeviceOut,
+    DeviceRegistered,
+    DeviceUpdate,
+    Envelope,
+    TenantConfig,
+)
+from app.services import audit_service, tenant_service
 from app.services.soft_delete import restore as soft_restore
 from app.services.soft_delete import soft_delete
 from app.websocket import manager
@@ -27,6 +34,17 @@ from app.websocket import manager
 log = get_logger("netra.devices")
 
 router = APIRouter(prefix="/devices", tags=["devices"])
+
+
+async def _require_device_tokens(session: AsyncSession, tenant_id: str | None) -> None:
+    """Issuing device tokens is opt-in per tenant (kiosk.device_tokens_enabled)."""
+    tenant = await tenant_service.get_tenant(session, tenant_id) if tenant_id else None
+    cfg = TenantConfig.model_validate((tenant.config if tenant else None) or {})
+    if not cfg.kiosk.device_tokens_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Device tokens are disabled for this tenant",
+        )
 
 
 @router.post("", response_model=Envelope[DeviceRegistered], status_code=status.HTTP_201_CREATED)
@@ -40,6 +58,7 @@ async def register_device(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Tenant context required"
         )
+    await _require_device_tokens(session, principal.tenant_id)
     token = generate_device_token()
     device = Device(
         tenant_id=principal.tenant_id,
@@ -162,6 +181,7 @@ async def regenerate_device_token(
     ).scalar_one_or_none()
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+    await _require_device_tokens(session, principal.tenant_id)
 
     token = generate_device_token()
     device.token_hash = hash_device_token(token)

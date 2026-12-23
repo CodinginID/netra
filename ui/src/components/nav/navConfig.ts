@@ -23,6 +23,7 @@ import {
   Gauge,
   Package,
   CalendarClock,
+  Link2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -74,11 +75,25 @@ export function activeLeaf(entries: NavEntry[], pathname: string): NavLeaf | und
   return flattenNav(entries).find((l) => leafMatches(l, pathname))
 }
 
+export interface TenantNavOptions {
+  /** Show the legacy device-token page (tenant config kiosk.device_tokens_enabled). */
+  devices?: boolean
+}
+
 /**
  * Tenant menu. `base` is `/tenant` for a tenant admin, or
  * `/admin/tenants/<id>` when a super admin is working inside a tenant.
  */
-export function tenantNav(base: string, homePath = `${base}/dashboard`): NavEntry[] {
+export function tenantNav(
+  base: string,
+  homePath = `${base}/dashboard`,
+  { devices = false }: TenantNavOptions = {},
+): NavEntry[] {
+  const operations: NavLeaf[] = [
+    { labelKey: 'menu.attendance_links', to: `${base}/attendance-links`, icon: Link2 },
+    ...(devices ? [{ labelKey: 'menu.devices', to: `${base}/devices`, icon: MonitorSmartphone }] : []),
+    { labelKey: 'menu.schedules', to: `${base}/schedules`, icon: CalendarDays },
+  ]
   return [
     { labelKey: 'menu.home', to: homePath, icon: House, end: true },
     {
@@ -87,6 +102,10 @@ export function tenantNav(base: string, homePath = `${base}/dashboard`): NavEntr
       children: [
         { labelKey: 'menu.daily_status', to: `${base}/status`, icon: UserCheck },
         { labelKey: 'menu.attendance', to: `${base}/attendance`, icon: ClipboardList },
+        // A tenant's own staff can check themselves in; a super admin visiting can't.
+        ...(base === '/tenant'
+          ? [{ labelKey: 'menu.self_attend', to: '/me/attendance', icon: ScanFace }]
+          : []),
       ],
     },
     {
@@ -100,10 +119,7 @@ export function tenantNav(base: string, homePath = `${base}/dashboard`): NavEntr
     {
       labelKey: 'menu.group.operations',
       icon: Briefcase,
-      children: [
-        { labelKey: 'menu.devices', to: `${base}/devices`, icon: MonitorSmartphone },
-        { labelKey: 'menu.schedules', to: `${base}/schedules`, icon: CalendarDays },
-      ],
+      children: operations,
     },
     {
       labelKey: 'menu.group.account',

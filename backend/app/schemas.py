@@ -133,6 +133,9 @@ class AttendanceDefaults(BaseModel):
 class KioskPrefs(BaseModel):
     require_liveness: bool = True
     allow_self_enrollment: bool = False
+    # Legacy registered-kiosk auth (X-Device-Token). Off by default: attendance
+    # links and self check-in cover both shared screens and personal devices.
+    device_tokens_enabled: bool = False
 
 
 class RecognitionConfig(BaseModel):
@@ -278,6 +281,39 @@ class DeviceRegistered(DeviceOut):
     """
 
     token: str
+
+
+# --------------------------------------------------------------------------- #
+# Attendance links (shared punch screen)
+# --------------------------------------------------------------------------- #
+class AttendanceLinkCreate(BaseModel):
+    label: str = Field(min_length=1, max_length=255)
+    expires_in_days: int = Field(default=30, ge=1, le=365)
+
+
+class AttendanceLinkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    label: str
+    expires_at: datetime
+    revoked_at: datetime | None
+    last_used_at: datetime | None
+    created_at: datetime
+
+
+class AttendanceLinkCreated(AttendanceLinkOut):
+    """Carries the plaintext token — returned once, only its hash is stored."""
+
+    token: str
+
+
+class AttendanceLinkInfo(BaseModel):
+    """What a punch screen opened from a link shows before the first scan."""
+
+    label: str
+    tenant_name: str
+    expires_at: datetime
 
 
 # --------------------------------------------------------------------------- #
@@ -522,13 +558,15 @@ class AttendanceOut(BaseModel):
     occurred_at: datetime
     liveness_score: float | None
     device_id: str | None
+    link_id: str | None = None
+    recorded_by: str | None = None
     # {"lat": float, "lng": float, "outside_geofence": bool} — captured at punch.
     location: dict | None = None
     created_at: datetime
 
 
 class AttendanceResult(BaseModel):
-    """Returned to a kiosk after a successful check-in / check-out."""
+    """Returned after a successful check-in / check-out (link, self or device)."""
 
     user_id: str
     full_name: str
