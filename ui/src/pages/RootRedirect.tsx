@@ -13,6 +13,11 @@ export function RootRedirect() {
     return <Navigate to="/tenant/attendance" replace />
   }
 
+  // Members check in from their own device.
+  if (isAuthenticated && role === 'end_user') {
+    return <Navigate to="/me/attendance" replace />
+  }
+
   // Anonymous visitors (or an unknown role) see the public landing page.
   return <LandingPage />
 }

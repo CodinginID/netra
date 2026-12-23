@@ -107,6 +107,22 @@ def verify_device_token(token: str, token_hash: str) -> bool:
 
 
 # --------------------------------------------------------------------------- #
+# Attendance links (shared punch screen, no device registration)
+# --------------------------------------------------------------------------- #
+ATTENDANCE_LINK_PREFIX = "ntr_att_"
+
+
+def generate_attendance_link_token() -> str:
+    """High-entropy, URL-safe token embedded in an attendance link."""
+    return ATTENDANCE_LINK_PREFIX + secrets.token_urlsafe(32)
+
+
+def hash_attendance_link_token(token: str) -> str:
+    """SHA-256 of a link token — high entropy, so a fast digest is enough for lookup."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+# --------------------------------------------------------------------------- #
 # API keys (server-to-server tenant integration)
 # --------------------------------------------------------------------------- #
 API_KEY_PREFIX = "ntr_live_"
@@ -158,6 +174,9 @@ __all__ = [
     "generate_device_token",
     "hash_device_token",
     "verify_device_token",
+    "generate_attendance_link_token",
+    "hash_attendance_link_token",
+    "ATTENDANCE_LINK_PREFIX",
     "generate_api_key",
     "hash_api_key",
     "verify_api_key",

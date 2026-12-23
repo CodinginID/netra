@@ -299,6 +299,8 @@ async def record(
     location: dict | None = None,
     liveness_score: float | None = None,
     device_id: str | None = None,
+    link_id: str | None = None,
+    recorded_by: str | None = None,
 ) -> AttendanceRecord:
     status = compute_status(schedule, att_type, occurred_at)
     rec = AttendanceRecord(
@@ -310,6 +312,8 @@ async def record(
         location=location,
         liveness_score=liveness_score,
         device_id=device_id,
+        link_id=link_id,
+        recorded_by=recorded_by,
     )
     session.add(rec)
     await session.flush()

@@ -35,7 +35,7 @@ interface StepDef {
 const STEPS: StepDef[] = [
   { key: 'welcome', icon: GraduationCap, count: 4 },
   { key: 'schedule', icon: CalendarDays, count: 5, page: 'schedules' },
-  { key: 'device', icon: Monitor, count: 5, page: 'devices' },
+  { key: 'device', icon: Monitor, count: 5, page: 'attendance-links' },
   { key: 'users', icon: Users, count: 5, page: 'users' },
   { key: 'test', icon: CheckCircle2, count: 5, page: 'attendance' },
 ]

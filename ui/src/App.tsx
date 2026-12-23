@@ -22,6 +22,7 @@ import {
 import { UsersPage } from '@/pages/tenant-admin/UsersPage'
 import { EnrollmentPage } from '@/pages/tenant-admin/EnrollmentPage'
 import { DevicesPage } from '@/pages/tenant-admin/DevicesPage'
+import { AttendanceLinksPage } from '@/pages/tenant-admin/AttendanceLinksPage'
 import { SchedulesPage } from '@/pages/tenant-admin/SchedulesPage'
 import { AttendancePage } from '@/pages/tenant-admin/AttendancePage'
 import { DailyStatusPage } from '@/pages/tenant-admin/DailyStatusPage'
@@ -31,6 +32,7 @@ import { TenantBillingPage } from '@/pages/tenant-admin/TenantBillingPage'
 
 // Kiosk (public — device token auth)
 import { KioskPage } from '@/pages/kiosk/KioskPage'
+import { LinkKioskPage, SelfAttendancePage } from '@/pages/kiosk/KioskRoutes'
 
 // Embed (public — one-time embed-token auth, rendered inside a client app)
 import { EmbedEnrollPage } from '@/pages/embed/EmbedEnrollPage'
@@ -139,6 +141,15 @@ export function AppRouteTree() {
     <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
     <Route path="/403" element={<ErrorBoundary><ForbiddenPage /></ErrorBoundary>} />
     <Route path="/attendance" element={<ErrorBoundary><KioskPage /></ErrorBoundary>} />
+    <Route path="/absen" element={<ErrorBoundary><LinkKioskPage /></ErrorBoundary>} />
+    <Route
+      path="/me/attendance"
+      element={
+        <ProtectedRoute roles={['end_user', 'supervisor', 'tenant_admin']}>
+          <ErrorBoundary><SelfAttendancePage /></ErrorBoundary>
+        </ProtectedRoute>
+      }
+    />
     <Route path="/embed/enroll" element={<ErrorBoundary><EmbedEnrollPage /></ErrorBoundary>} />
 
     {/* Root redirect */}
@@ -158,6 +169,7 @@ export function AppRouteTree() {
       <Route path="users" element={<ErrorBoundary><UsersPage /></ErrorBoundary>} />
       <Route path="enrollment" element={<ErrorBoundary><EnrollmentPage /></ErrorBoundary>} />
       <Route path="devices" element={<ErrorBoundary><DevicesPage /></ErrorBoundary>} />
+      <Route path="attendance-links" element={<ErrorBoundary><AttendanceLinksPage /></ErrorBoundary>} />
       <Route path="schedules" element={<ErrorBoundary><SchedulesPage /></ErrorBoundary>} />
       <Route path="attendance" element={<ErrorBoundary><AttendancePage /></ErrorBoundary>} />
       <Route path="status" element={<ErrorBoundary><DailyStatusPage /></ErrorBoundary>} />
@@ -197,6 +209,7 @@ export function AppRouteTree() {
         <Route path="users" element={<ErrorBoundary><UsersPage /></ErrorBoundary>} />
         <Route path="enrollment" element={<ErrorBoundary><EnrollmentPage /></ErrorBoundary>} />
         <Route path="devices" element={<ErrorBoundary><DevicesPage /></ErrorBoundary>} />
+        <Route path="attendance-links" element={<ErrorBoundary><AttendanceLinksPage /></ErrorBoundary>} />
         <Route path="schedules" element={<ErrorBoundary><SchedulesPage /></ErrorBoundary>} />
         <Route path="attendance" element={<ErrorBoundary><AttendancePage /></ErrorBoundary>} />
         <Route path="status" element={<ErrorBoundary><DailyStatusPage /></ErrorBoundary>} />

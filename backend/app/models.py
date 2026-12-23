@@ -1,7 +1,7 @@
 """ORM models — core schema (PRD §8). All tenant-scoped tables carry tenant_id.
 
 Tables: tenants, users, face_embeddings, schedules, attendance_records,
-devices, sso_connections, audit_logs, consents.
+devices, attendance_links, sso_connections, audit_logs, consents.
 """
 
 from __future__ import annotations
@@ -251,7 +251,36 @@ class AttendanceRecord(Base, TimestampMixin):
     device_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("devices.id"), nullable=True
     )
+    # How the punch arrived: an attendance link (shared screen) or the user's
+    # own login (recorded_by = that user). Both NULL for legacy device punches.
+    link_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("attendance_links.id"), nullable=True
+    )
+    recorded_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AttendanceLink(Base, TimestampMixin):
+    """Shareable attendance URL: anyone in the tenant can punch through it.
+
+    Narrows face search to one tenant without a registered device or an admin
+    login on the shared screen. Only the token hash is stored; it expires and
+    can be revoked.
+    """
+
+    __tablename__ = "attendance_links"
+    __table_args__ = (Index("ix_attendance_link_tenant", "tenant_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=gen_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Device(Base, TimestampMixin):
@@ -420,6 +449,7 @@ TENANT_SCOPED_TABLES: tuple[str, ...] = (
     "schedules",
     "attendance_records",
     "devices",
+    "attendance_links",
     "sso_connections",
     "consents",
     "webhook_endpoints",

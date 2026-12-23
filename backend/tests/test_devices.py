@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from app.core.security import hash_device_token
 from app.db.session import SessionFactory, _set_tenant
 from app.models import Device
+from tests.test_recognition import _enable_device_tokens
 
 
 async def _token(client: AsyncClient, **payload) -> str:
@@ -31,7 +32,9 @@ async def _onboard_tenant_admin(client: AsyncClient) -> dict[str, str]:
     )
     assert resp.status_code == 201, resp.text
     admin = await _token(client, email="admin@sekolah-kiosk.app", password="adminpass123")
-    return {"Authorization": f"Bearer {admin}"}
+    headers = {"Authorization": f"Bearer {admin}"}
+    await _enable_device_tokens(client, headers)
+    return headers
 
 
 @pytest.mark.asyncio

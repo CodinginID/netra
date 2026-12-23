@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.services import webhook_service
+from tests.test_recognition import _device_token
 
 ALICE_FACE = b"face::alice::v1"
 
@@ -97,9 +98,7 @@ async def test_attendance_event_dispatches_signed_webhook(
 
     monkeypatch.setattr(webhook_service, "send", _capture)
 
-    device = (await client.post("/api/v1/devices", headers=hdr, json={"name": "K"})).json()["data"][
-        "token"
-    ]
+    device = await _device_token(client, hdr, "K")
 
     # check_in -> one delivery, correctly signed.
     ci = await client.post(

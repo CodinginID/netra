@@ -1,0 +1,12 @@
+/* Link Absensi page. The switch reuses .enrol-switch from enrollment.css. */
+.lnk-list { display: flex; flex-direction: column; gap: 10px; }
+.lnk-row { display: flex; align-items: center; gap: 14px; }
+.lnk-main { flex: 1; min-width: 0; }
+.lnk-main .ops-card-sub { overflow-wrap: anywhere; }
+.lnk-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+.lnk-legacy-desc { display: block; margin-top: 4px; }
+
+@media (max-width: 640px) {
+  .lnk-row { flex-wrap: wrap; }
+  .lnk-main { flex-basis: calc(100% - 60px); }
+}

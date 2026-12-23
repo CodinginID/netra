@@ -1,17 +1,13 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { KeyRound, Lock, ShieldOff, WifiOff } from 'lucide-react'
-import {
-  postAutoAttendance,
-  KioskError,
-  getStoredDeviceToken,
-  saveDeviceToken,
-  type AttendanceResult,
-} from '@/api/kioskApi'
+import { useNavigate } from 'react-router-dom'
+import { postAutoAttendance, KioskError, type AttendanceResult } from '@/api/kioskApi'
 import { useToast } from '@/components/Toast'
 import { useFaceDetection } from '@/hooks/useFaceDetection'
 import { useVoiceGuide } from '@/hooks/useVoiceGuide'
-import { useWebSocket } from '@/hooks/useWebSocket'
+import { useAuthStore } from '@/store/authStore'
 import { useI18n } from '@/store/i18nStore'
+import { useKioskCredential, type KioskMode } from './useKioskCredential'
 import {
   KioskCameraPlaceholder,
   KioskPills,
@@ -37,6 +33,15 @@ const FAIL_VOICE_KEYS: Record<string, string> = {
   duplicate: 'kiosk.duplicate_voice',
 }
 
+const DEVICE_MODE: KioskMode = { kind: 'device' }
+
+// Banner shown once the credential stops working, per mode.
+const BLOCKED_MSG: Record<KioskMode['kind'], string> = {
+  device: 'kiosk.revoked_msg',
+  link: 'kiosk.link_invalid_msg',
+  self: 'kiosk.session_expired_msg',
+}
+
 interface ResultState {
   status: KioskStatus
   result?: AttendanceResult
@@ -44,32 +49,22 @@ interface ResultState {
   errorMsg?: string
 }
 
-export function KioskPage() {
+/**
+ * Touchless punch screen. `mode` decides who may be recorded here: anyone in
+ * the tenant (attendance link, legacy device) or only the signed-in user (self).
+ */
+export function KioskPage({ mode = DEVICE_MODE }: { mode?: KioskMode }) {
   const { t, locale } = useI18n()
   const { show } = useToast()
   const { time, date } = useKioskClock()
+  const navigate = useNavigate()
+  const isSelf = mode.kind === 'self'
+  // Members have no dashboard to return to — their home is this screen.
+  const isStaff = useAuthStore((s) => s.role) !== 'end_user'
 
-  // Device token
+  const { credential, blocked, block, linkInfo, device } = useKioskCredential(mode)
   const [showSetup, setShowSetup] = useState(false)
-  const [tokenInput, setTokenInput] = useState('')
-  const [savedToken, setSavedToken] = useState('')
-  const [revokedRemotely, setRevokedRemotely] = useState(false)
-
-  // WebSocket: subscribe to device channel for remote commands
-  const { on: wsOn } = useWebSocket(null, { deviceToken: savedToken || null })
-  useEffect(() => {
-    if (!savedToken) return
-    return wsOn('device.revoked', () => {
-      setRevokedRemotely(true)
-      if (autoScanIntervalRef.current) {
-        clearInterval(autoScanIntervalRef.current)
-        autoScanIntervalRef.current = null
-      }
-      stopCamera()
-      setCameraState('unavailable')
-    })
-    // wsOn is stable; savedToken triggers re-register when token changes
-  }, [savedToken, wsOn])
+  const hasCred = !!credential && !blocked
 
   // Camera
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -108,10 +103,10 @@ export function KioskPage() {
   const lastUnknownVoiceRef = useRef<number>(0)
   const resultStateRef = useRef(resultState)
   const cameraStateRef = useRef(cameraState)
-  const savedTokenRef = useRef(savedToken)
+  const credentialRef = useRef(hasCred ? credential : null)
   useEffect(() => { resultStateRef.current = resultState }, [resultState])
   useEffect(() => { cameraStateRef.current = cameraState }, [cameraState])
-  useEffect(() => { savedTokenRef.current = savedToken }, [savedToken])
+  useEffect(() => { credentialRef.current = hasCred ? credential : null }, [hasCred, credential])
 
   // Geolocation: keep the latest fix in a ref and send it with each punch.
   // Best-effort — if the user denies permission, attendance still works (no loc).
@@ -136,11 +131,8 @@ export function KioskPage() {
   useEffect(() => { hasFaceRef.current = hasFace }, [hasFace])
   useEffect(() => { detectorReadyRef.current = detectorReady }, [detectorReady])
 
-  // Load token from localStorage on mount and start camera
+  // Start the camera on mount
   useEffect(() => {
-    const stored = getStoredDeviceToken()
-    setSavedToken(stored)
-    setTokenInput(stored)
     startCamera()
 
     return () => {
@@ -180,6 +172,10 @@ export function KioskPage() {
     }
   }
 
+  // A dead credential releases the camera: nothing it captures can be recorded.
+  useEffect(() => { if (blocked) stopCamera() }, [blocked])
+  const cameraView: CameraState = blocked ? 'unavailable' : cameraState
+
   // Attach the stream once the <video> is actually mounted. Setting srcObject
   // inside startCamera() can run before the element renders (the element only
   // appears when cameraState === 'active'), so do it here deterministically.
@@ -193,9 +189,7 @@ export function KioskPage() {
   }, [cameraState])
 
   function handleSaveToken() {
-    const trimmed = tokenInput.trim()
-    saveDeviceToken(trimmed)
-    setSavedToken(trimmed)
+    const trimmed = device.save()
     setShowSetup(false)
     if (trimmed) {
       show(t('kiosk.token_saved'), 'success')
@@ -237,8 +231,8 @@ export function KioskPage() {
   }
 
   const autoScan = useCallback(async () => {
-    const tok = savedTokenRef.current
-    if (!tok) return
+    const cred = credentialRef.current
+    if (!cred) return
     if (Date.now() < cooldownUntilRef.current) return
     if (resultStateRef.current.status !== 'idle') return
     if (cameraStateRef.current !== 'active') return
@@ -250,7 +244,7 @@ export function KioskPage() {
     if (!blob) { setResultState({ status: 'idle' }); return }
 
     try {
-      const result = await postAutoAttendance(tok, blob, coordsRef.current)
+      const result = await postAutoAttendance(cred, blob, coordsRef.current)
       setIsOffline(false)
       const action = result.attendance.type === 'check_in' ? t('kiosk.check_in') : t('kiosk.check_out')
       show(t('kiosk.checkin_success', { label: action, name: result.full_name }), 'success')
@@ -258,6 +252,8 @@ export function KioskPage() {
       const name = result.full_name.split(' ')[0]
       speak(result.attendance.type === 'check_in' ? t('kiosk.check_in_voice', { name }) : t('kiosk.check_out_voice', { name }))
       setResultState({ status: 'success', result })
+      // A personal device punches once: keep the result up, stop scanning.
+      if (cred.kind === 'user') { cooldownUntilRef.current = Infinity; return }
       cooldownUntilRef.current = Date.now() + 8000
       scheduleReset()
     } catch (err) {
@@ -267,6 +263,11 @@ export function KioskPage() {
         setIsOffline(true)
         setResultState({ status: 'idle' })
         cooldownUntilRef.current = Date.now() + 3000
+        return
+      }
+      if (err instanceof KioskError && err.code === 'unauthorized') {
+        block()
+        setResultState({ status: 'idle' })
         return
       }
       if (err instanceof KioskError && err.code === 'not_recognized') {
@@ -289,22 +290,22 @@ export function KioskPage() {
         scheduleReset()
       }
     }
-  // show and speak are stable; locale re-creates t so messages follow the language setting
+  // show, speak and block are stable; locale re-creates t so messages follow the language setting
   }, [show, speak, locale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start/stop auto-scan interval when camera or token becomes available
   useEffect(() => {
-    if (cameraState === 'active' && savedToken) {
+    if (cameraState === 'active' && hasCred) {
       autoScanIntervalRef.current = setInterval(() => { void autoScan() }, SCAN_INTERVAL_MS)
     } else {
       if (autoScanIntervalRef.current) { clearInterval(autoScanIntervalRef.current); autoScanIntervalRef.current = null }
     }
     return () => { if (autoScanIntervalRef.current) { clearInterval(autoScanIntervalRef.current); autoScanIntervalRef.current = null } }
-  }, [cameraState, savedToken, autoScan])
+  }, [cameraState, hasCred, autoScan])
 
   // Countdown progress toward the next idle scan (0-100%)
   const idleForCountdown =
-    cameraState === 'active' && !!savedToken && resultState.status === 'idle' && !revokedRemotely
+    cameraState === 'active' && hasCred && resultState.status === 'idle'
   useEffect(() => {
     if (!idleForCountdown) {
       setScanProgress(0)
@@ -326,27 +327,33 @@ export function KioskPage() {
   return (
     <div className={`kiosk-page kiosk-tone-${tone}`}>
       <div className="kiosk-stage" aria-label={t('kiosk.camera_area')}>
-        {cameraState === 'active' ? (
+        {cameraView === 'active' ? (
           <>
             <video ref={videoRef} className="kiosk-video" autoPlay playsInline muted />
             <canvas ref={canvasRef} className="kiosk-canvas" />
             <canvas ref={overlayCanvasRef} className="kiosk-detection-canvas" />
           </>
         ) : (
-          <KioskCameraPlaceholder t={t} state={cameraState} />
+          <KioskCameraPlaceholder t={t} state={cameraView} />
         )}
         <div className="kiosk-vignette" aria-hidden="true" />
-        {cameraState === 'active' && <div className={`kiosk-ring kiosk-ring--${tone}`} aria-hidden="true" />}
+        {cameraView === 'active' && <div className={`kiosk-ring kiosk-ring--${tone}`} aria-hidden="true" />}
       </div>
 
-      <KioskTopBar time={time} date={date} onSetup={() => setShowSetup((v) => !v)} t={t} />
+      <KioskTopBar
+        time={time}
+        date={date}
+        t={t}
+        subtitle={linkInfo ? `${linkInfo.tenant_name} · ${linkInfo.label}` : undefined}
+        onSetup={mode.kind === 'device' ? () => setShowSetup((v) => !v) : undefined}
+      />
 
-      {showSetup && (
+      {showSetup && mode.kind === 'device' && (
         <KioskSetupPanel
           t={t}
-          tokenInput={tokenInput}
-          setTokenInput={setTokenInput}
-          savedToken={savedToken}
+          tokenInput={device.tokenInput}
+          setTokenInput={device.setTokenInput}
+          savedToken={device.savedToken}
           onSave={handleSaveToken}
           voiceMuted={voiceMuted}
           toggleVoice={toggleVoice}
@@ -354,13 +361,13 @@ export function KioskPage() {
       )}
 
       <div className="kiosk-banners">
-        {revokedRemotely && (
+        {blocked && (
           <div className="kiosk-banner kiosk-banner--bad" role="alert" aria-live="assertive">
             <ShieldOff size={18} aria-hidden="true" />
-            <span>{t('kiosk.revoked_msg')}</span>
+            <span>{t(BLOCKED_MSG[mode.kind])}</span>
           </div>
         )}
-        {!savedToken && !showSetup && !revokedRemotely && (
+        {mode.kind === 'device' && !device.savedToken && !showSetup && !blocked && (
           <div className="kiosk-banner kiosk-banner--bad" role="status">
             <KeyRound size={18} aria-hidden="true" />
             <span>{t('kiosk.no_token_msg')}</span>
@@ -375,12 +382,12 @@ export function KioskPage() {
         )}
       </div>
 
-      {cameraState === 'active' && !showResult && (
+      {cameraView === 'active' && !showResult && (
         <div className="kiosk-prompt" aria-live="polite">
           <div className="kiosk-prompt-title">
             {isProcessing ? t('kiosk.recognizing')
               : hasFace ? t('kiosk.face_detected')
-              : savedToken ? t('kiosk.aim_face')
+              : hasCred ? t('kiosk.aim_face')
               : t('kiosk.setup_token_first')}
           </div>
           <div className="kiosk-prompt-sub">{isOffline ? t('kiosk.offline_sub') : t('kiosk.auto_hint')}</div>
@@ -398,18 +405,24 @@ export function KioskPage() {
       )}
 
       {resultState.status === 'success' && resultState.result && <KioskSuccessCard t={t} result={resultState.result} />}
+      {isSelf && isStaff && resultState.status === 'success' && (
+        <button type="button" className="kiosk-done-btn" onClick={() => navigate('/')}>
+          {t('self_attend.back')}
+        </button>
+      )}
       {resultState.status === 'error' && <KioskRejectCard t={t} code={resultState.errorCode} msg={resultState.errorMsg} />}
 
       <KioskPills
         t={t}
-        autoScan={cameraState === 'active' && !!savedToken && !revokedRemotely}
-        tokenOk={!!savedToken && !revokedRemotely}
+        autoScan={cameraView === 'active' && hasCred}
+        tokenOk={hasCred}
+        credKind={mode.kind}
         offline={isOffline}
         voiceMuted={voiceMuted}
         toggleVoice={toggleVoice}
       />
 
-      {locked && (
+      {locked && !isSelf && (
         <button
           type="button"
           className="kiosk-lock-screen"

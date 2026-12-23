@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { Link2, Plus, UserRoundCheck } from 'lucide-react'
+import { Link as RouterLink } from 'react-router-dom'
+import { EmptyState } from '@/components/EmptyState'
+import { useToast } from '@/components/Toast'
+import { useI18n } from '@/store/i18nStore'
+import { linkState, type AttendanceLink, type AttendanceLinkCreated } from '@/api/attendanceLinksApi'
+import {
+  useAttendanceLinks,
+  useCreateAttendanceLink,
+  useRevokeAttendanceLink,
+  useSetDeviceTokens,
+  useTenantConfig,
+} from '@/hooks/useAttendanceLinks'
+import { CreateLinkModal, LinkCreatedDialog } from './AttendanceLinksModals'
+import { relativeTime, shortDate } from './tenantOpsFormat'
+import '@/styles/layout.css'
+import '@/styles/pages/ops-common.css'
+import '@/styles/pages/devices.css'
+import '@/styles/enrollment.css'
+import '@/styles/pages/attendance-links.css'
+
+const STATE_CHIP = { active: 'ops-chip--g', expired: 'ops-chip--w', revoked: 'ops-chip--r' } as const
+
+function LinkRow({ link, onRevoke, busy }: { link: AttendanceLink; onRevoke: () => void; busy: boolean }) {
+  const { t, locale } = useI18n()
+  const state = linkState(link)
+  const used = relativeTime(link.last_used_at, locale)
+  return (
+    <div className="ops-card ops-card-pad lnk-row">
+      <span className="ops-ico ops-ico--b" aria-hidden="true"><Link2 size={18} /></span>
+      <div className="lnk-main">
+        <div className="ops-card-title">{link.label}</div>
+        <div className="ops-card-sub">
+          {state === 'active'
+            ? t('links.expires_on', { date: shortDate(link.expires_at, locale) ?? '' })
+            : t('links.ended_on', { date: shortDate(link.revoked_at ?? link.expires_at, locale) ?? '' })}
+          {' · '}
+          {used ? t('links.last_used', { when: used }) : t('links.never_used')}
+        </div>
+      </div>
+      <span className={`ops-chip ${STATE_CHIP[state]}`}>{t(`links.state_${state}`)}</span>
+      {state === 'active' && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onRevoke} disabled={busy}>
+          {t('links.revoke')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Legacy registered kiosks stay available, off unless a tenant needs them. */
+function DeviceTokensCard() {
+  const { t } = useI18n()
+  const { show } = useToast()
+  const { data: config } = useTenantConfig()
+  const setDeviceTokens = useSetDeviceTokens()
+  const enabled = !!config?.kiosk?.device_tokens_enabled
+  const toggle = () =>
+    setDeviceTokens.mutate(!enabled, {
+      onSuccess: () => show(t(enabled ? 'links.devices_off_toast' : 'links.devices_on_toast'), 'success'),
+      onError: (err) => show(err instanceof Error ? err.message : t('links.toggle_failed'), 'error'),
+    })
+  return (
+    <div className="ops-card ops-card-pad lnk-legacy">
+      <label className="lnk-switch-row">
+        <span>
+          <span className="ops-strong">{t('links.devices_title')}</span>
+          <span className="ops-card-sub lnk-legacy-desc">{t('links.devices_desc')}</span>
+        </span>
+        <input type="checkbox" role="switch" className="enrol-switch" checked={enabled}
+          disabled={!config || setDeviceTokens.isPending} onChange={toggle} />
+      </label>
+    </div>
+  )
+}
+
+export function AttendanceLinksPage() {
+  const { t } = useI18n()
+  const { show } = useToast()
+  const [showForm, setShowForm] = useState(false)
+  const [created, setCreated] = useState<AttendanceLinkCreated | null>(null)
+  const { data: links = [], isLoading, error } = useAttendanceLinks()
+  const createLink = useCreateAttendanceLink()
+  const revokeLink = useRevokeAttendanceLink()
+  const fail = (err: unknown) => show(err instanceof Error ? err.message : t('links.failed'), 'error')
+
+  const handleCreate = (body: { label: string; expires_in_days: number }) =>
+    createLink.mutate(body, {
+      onSuccess: (link) => { setShowForm(false); setCreated(link) },
+      onError: fail,
+    })
+  const handleRevoke = (id: string) =>
+    revokeLink.mutate(id, { onSuccess: () => show(t('links.revoked_toast'), 'success'), onError: fail })
+
+  return (
+    <div className="ops-page lnk-page">
+      <div className="ops-head">
+        <div>
+          <h2>{t('links.title')}</h2>
+          <p>{t('links.subtitle')}</p>
+        </div>
+        <div className="ops-head-actions">
+          <RouterLink className="btn btn-ghost" to="/me/attendance">
+            <UserRoundCheck size={16} /> {t('links.self_attend')}
+          </RouterLink>
+          <button className="btn btn-primary" onClick={() => setShowForm(true)}>
+            <Plus size={16} /> {t('links.create')}
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="error-banner">{error.message}</div>}
+
+      {isLoading ? (
+        <div className="ops-card ops-card-pad"><div className="skeleton skeleton-text" style={{ width: '50%' }} /></div>
+      ) : links.length === 0 ? (
+        <div className="data-card">
+          <EmptyState icon="monitor" title={t('links.empty')} description={t('links.empty_desc')}
+            action={<button className="btn btn-primary" onClick={() => setShowForm(true)}>{t('links.create')}</button>} />
+        </div>
+      ) : (
+        <div className="lnk-list">
+          {links.map((link) => (
+            <LinkRow key={link.id} link={link} onRevoke={() => handleRevoke(link.id)}
+              busy={revokeLink.isPending && revokeLink.variables === link.id} />
+          ))}
+        </div>
+      )}
+
+      <div className="ops-section-label">{t('links.legacy_section')}</div>
+      <DeviceTokensCard />
+
+      {showForm && (
+        <CreateLinkModal onSubmit={handleCreate} onCancel={() => setShowForm(false)} submitting={createLink.isPending} />
+      )}
+      {created && <LinkCreatedDialog link={created} onClose={() => setCreated(null)} />}
+    </div>
+  )
+}
