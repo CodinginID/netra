@@ -306,10 +306,12 @@ class AttendanceLinkOut(BaseModel):
     api_key_id: str | None = None
     #: Admin's name or API key's name; None if that user/key is gone.
     created_by_name: str | None = None
+    #: False for links made before encrypted copies: they cannot be copied again.
+    token_available: bool = False
 
 
 class AttendanceLinkCreated(AttendanceLinkOut):
-    """Carries the plaintext token — returned once, only its hash is stored."""
+    """Carries the plaintext token — on creation and when copied again."""
 
     token: str
     #: Ready-to-open punch URL (token in the fragment).

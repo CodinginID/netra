@@ -66,7 +66,7 @@ curl -X POST "${API_BASE_URL}/integration/attendance-links" \\
   -d '{"label":"Lobi kantor","expires_in_days":null}'   # null = never expires; or 1-3650 days
 # 201 -> { "data": {
 #   "id": "…", "label": "Lobi kantor",
-#   "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…",   <- store this; shown ONLY once
+#   "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…",   <- store this (get it again: GET …/{id}/token)
 #   "token": "ntr_att_…", "expires_at": null,
 #   "source": "api", "api_key_id": "…", "created_by_name": "<API key name>" } }`
 
@@ -80,6 +80,10 @@ window.open(storedUrl, '_blank', 'noopener')`
 const LINK_MANAGE_SNIPPET = `# List every link of this tenant (dashboard- and API-made)
 curl -H "X-API-Key: ntr_live_xxxxx" "${API_BASE_URL}/integration/attendance-links"
 # -> [{ id, label, expires_at, revoked_at, last_used_at, source: "dashboard"|"api", created_by_name }]
+
+# Get an active link's url again (e.g. the stored url was lost)
+curl -H "X-API-Key: ntr_live_xxxxx" "${API_BASE_URL}/integration/attendance-links/{id}/token"
+# -> { "data": { "id": "…", "token": "ntr_att_…", "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…", … } }
 
 # Revoke a link (the url stops working immediately)
 curl -X POST -H "X-API-Key: ntr_live_xxxxx" \\
@@ -150,8 +154,10 @@ ENDPOINTS TO USE
        -> { data: { id, url, token, expires_at, source: "api" } }
        url = ${EMBED_PAGE_BASE}/attendance#ntr_att_…  — a REUSABLE punch page: open it on a
        shared tablet/phone and every enrolled person of this tenant can check in/out there.
-       url/token are returned ONLY once; store the url on our side.
+       Store the url on our side. Lost it? GET /integration/attendance-links/{id}/token
+       returns token + url again for an active link.
 - GET  /integration/attendance-links          -> all links (source "dashboard" | "api", created_by_name)
+- GET  /integration/attendance-links/{id}/token  -> token + url of an active link again
 - POST /integration/attendance-links/{id}/revoke
 
 WHAT TO BUILD

@@ -19,9 +19,11 @@ export interface AttendanceLink {
   api_key_id: string | null
   /** Admin's name or API key's name; null if that user/key is gone. */
   created_by_name: string | null
+  /** False for links made before copies were kept: they can't be copied again. */
+  token_available: boolean
 }
 
-/** Returned once on creation — the only time the token is readable. */
+/** Carries the token: returned on creation and when copied again. */
 export interface AttendanceLinkCreated extends AttendanceLink {
   token: string
 }
@@ -44,6 +46,11 @@ export function createAttendanceLink(
     method: 'POST',
     body: JSON.stringify(body),
   })
+}
+
+/** Read an active link's token again (audited server-side). */
+export function revealAttendanceLink(token: string, id: string): Promise<AttendanceLinkCreated> {
+  return apiFetch<AttendanceLinkCreated>(`${API_BASE}/attendance-links/${id}/token`, token)
 }
 
 export function revokeAttendanceLink(token: string, id: string): Promise<AttendanceLink> {

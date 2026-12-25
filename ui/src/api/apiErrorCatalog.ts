@@ -56,6 +56,7 @@ export const API_ERROR_CATALOG: ReadonlyArray<readonly [prefix: string, key: str
   ['Attendance link expired or revoked', 'link_expired'],
   ['Invalid attendance link', 'link_invalid'],
   ['Link not found', 'link_not_found'],
+  ['made before links could be copied again', 'link_token_lost'],
   ['Face does not match the signed-in account', 'face_not_you'],
   ['Your face is not enrolled yet', 'self_not_enrolled'],
   ['Only members of a tenant can record', 'self_not_member'],

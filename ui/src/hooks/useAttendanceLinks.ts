@@ -30,6 +30,14 @@ export function useCreateAttendanceLink() {
   })
 }
 
+/** Fetch an active link's token again so it can be copied. */
+export function useRevealAttendanceLink() {
+  const call = useScopedCall()
+  return useMutation({
+    mutationFn: (id: string) => call((t) => linksApi.revealAttendanceLink(t, id)),
+  })
+}
+
 export function useRevokeAttendanceLink() {
   const call = useScopedCall()
   const qc = useQueryClient()

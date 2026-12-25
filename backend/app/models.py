@@ -264,8 +264,9 @@ class AttendanceLink(Base, TimestampMixin):
     """Shareable attendance URL: anyone in the tenant can punch through it.
 
     Narrows face search to one tenant without a registered device or an admin
-    login on the shared screen. Only the token hash is stored; it may expire
-    and can be revoked. Made from the dashboard or by the client app's API key.
+    login on the shared screen. Lookup is by token hash; an encrypted copy lets
+    the link be copied again. It may expire and can be revoked. Made from the
+    dashboard or by the client app's API key.
     """
 
     __tablename__ = "attendance_links"
@@ -277,6 +278,9 @@ class AttendanceLink(Base, TimestampMixin):
     )
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    #: Fernet-encrypted copy so an admin / the client app can copy the link
+    #: again. Lookup still uses token_hash. NULL for links made before this.
+    token_encrypted: Mapped[str | None] = mapped_column(EncryptedStr(), nullable=True)
     #: None = never expires (still revocable).
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -289,6 +293,10 @@ class AttendanceLink(Base, TimestampMixin):
         String(36), ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def token_available(self) -> bool:
+        return self.token_encrypted is not None
 
 
 class Device(Base, TimestampMixin):

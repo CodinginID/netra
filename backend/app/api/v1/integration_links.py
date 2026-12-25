@@ -2,9 +2,10 @@
 ``attendance:links``).
 
 Lets the client app run attendance links from its own dashboard: create a
-reusable punch URL (optionally never expiring), list the tenant's links and
-revoke one. Links made here are marked ``source="api"`` with the key's id, so
-both dashboards show where each link came from.
+reusable punch URL (optionally never expiring), list the tenant's links, get
+an active link's url again, and revoke one. Links made here are marked
+``source="api"`` with the key's id, so both dashboards show where each link
+came from.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ApiPrincipal, get_api_db, require_scope
-from app.api.v1.attendance_links import link_out
+from app.api.v1.attendance_links import link_out, reveal_or_http
 from app.core.config import settings
 from app.schemas import AttendanceLinkCreate, AttendanceLinkCreated, AttendanceLinkOut, Envelope
 from app.services import attendance_link_service, audit_service
@@ -65,6 +66,19 @@ async def list_links(
     """Every link of the tenant (dashboard- and API-made), newest first."""
     rows = await attendance_link_service.list_links(session, principal.tenant_id)
     return Envelope(data=[link_out(link, name) for link, name in rows])
+
+
+@router.get("/{link_id}/token", response_model=Envelope[AttendanceLinkCreated])
+async def view_link_token(
+    link_id: str,
+    request: Request,
+    principal: ApiPrincipal = Depends(ATTENDANCE_LINKS),
+    session: AsyncSession = Depends(get_api_db),
+) -> Envelope[AttendanceLinkCreated]:
+    """Get an active link's token and url again (e.g. the stored url was lost)."""
+    link, token = await reveal_or_http(session, principal.tenant_id, link_id, principal.key_id)
+    out = link_out(link).model_dump()
+    return Envelope(data=AttendanceLinkCreated(**out, token=token, url=_punch_url(request, token)))
 
 
 @router.post("/{link_id}/revoke", response_model=Envelope[AttendanceLinkOut])

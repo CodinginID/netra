@@ -63,8 +63,12 @@ export function CreateLinkModal({
   )
 }
 
-/** The link is readable only now: the server keeps just its hash. */
-export function LinkCreatedDialog({ link, onClose }: { link: AttendanceLinkCreated; onClose: () => void }) {
+/** Shows a link's URL to copy: right after creating it, or when copied again. */
+export function LinkCreatedDialog({ link, reopened = false, onClose }: {
+  link: AttendanceLinkCreated
+  reopened?: boolean
+  onClose: () => void
+}) {
   const { t } = useI18n()
   const { show } = useToast()
   const { modalRef, handleBackdropKeyDown } = useModalA11y({ isOpen: true, onClose })
@@ -75,7 +79,7 @@ export function LinkCreatedDialog({ link, onClose }: { link: AttendanceLinkCreat
       <div className="modal-card dev-token-dialog" ref={modalRef} role="dialog" aria-modal="true"
         aria-labelledby="link-created-title" onClick={(e) => e.stopPropagation()}>
         <div className="dev-token-head">
-          <h3 id="link-created-title" className="modal-title">{t('links.created_title', { label: link.label })}</h3>
+          <h3 id="link-created-title" className="modal-title">{t(reopened ? 'links.copy_title' : 'links.created_title', { label: link.label })}</h3>
           <button type="button" className="btn-icon" aria-label={t('common.close')} onClick={onClose}>
             <X size={16} />
           </button>

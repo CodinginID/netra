@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link2, Plus, UserRoundCheck } from 'lucide-react'
+import { Copy, Link2, Plus, UserRoundCheck } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { useToast } from '@/components/Toast'
@@ -13,6 +13,7 @@ import {
 import {
   useAttendanceLinks,
   useCreateAttendanceLink,
+  useRevealAttendanceLink,
   useRevokeAttendanceLink,
   useSetDeviceTokens,
   useTenantConfig,
@@ -45,7 +46,14 @@ function sourceText(link: AttendanceLink, t: Translate): string {
   return t(key, { name })
 }
 
-function LinkRow({ link, onRevoke, busy }: { link: AttendanceLink; onRevoke: () => void; busy: boolean }) {
+interface LinkRowProps {
+  link: AttendanceLink
+  onCopy: () => void
+  onRevoke: () => void
+  busy: boolean
+}
+
+function LinkRow({ link, onCopy, onRevoke, busy }: LinkRowProps) {
   const { t, locale } = useI18n()
   const state = linkState(link)
   const used = relativeTime(link.last_used_at, locale)
@@ -64,9 +72,14 @@ function LinkRow({ link, onRevoke, busy }: { link: AttendanceLink; onRevoke: () 
       </div>
       <span className={`ops-chip ${STATE_CHIP[state]}`}>{t(`links.state_${state}`)}</span>
       {state === 'active' && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onRevoke} disabled={busy}>
-          {t('links.revoke')}
-        </button>
+        <>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy} disabled={busy}>
+            <Copy size={14} /> {t('links.copy')}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onRevoke} disabled={busy}>
+            {t('links.revoke')}
+          </button>
+        </>
       )}
     </div>
   )
@@ -102,17 +115,20 @@ export function AttendanceLinksPage() {
   const { t } = useI18n()
   const { show } = useToast()
   const [showForm, setShowForm] = useState(false)
-  const [created, setCreated] = useState<AttendanceLinkCreated | null>(null)
+  const [shown, setShown] = useState<{ link: AttendanceLinkCreated; reopened: boolean } | null>(null)
   const { data: links = [], isLoading, error } = useAttendanceLinks()
   const createLink = useCreateAttendanceLink()
   const revokeLink = useRevokeAttendanceLink()
+  const revealLink = useRevealAttendanceLink()
   const fail = (err: unknown) => show(err instanceof Error ? err.message : t('links.failed'), 'error')
 
   const handleCreate = (body: { label: string; expires_in_days: LinkExpiryDays }) =>
     createLink.mutate(body, {
-      onSuccess: (link) => { setShowForm(false); setCreated(link) },
+      onSuccess: (link) => { setShowForm(false); setShown({ link, reopened: false }) },
       onError: fail,
     })
+  const handleCopy = (id: string) =>
+    revealLink.mutate(id, { onSuccess: (link) => setShown({ link, reopened: true }), onError: fail })
   const handleRevoke = (id: string) =>
     revokeLink.mutate(id, { onSuccess: () => show(t('links.revoked_toast'), 'success'), onError: fail })
 
@@ -145,8 +161,8 @@ export function AttendanceLinksPage() {
       ) : (
         <div className="lnk-list">
           {links.map((link) => (
-            <LinkRow key={link.id} link={link} onRevoke={() => handleRevoke(link.id)}
-              busy={revokeLink.isPending && revokeLink.variables === link.id} />
+            <LinkRow key={link.id} link={link} onCopy={() => handleCopy(link.id)} onRevoke={() => handleRevoke(link.id)}
+              busy={[revokeLink, revealLink].some((m) => m.isPending && m.variables === link.id)} />
           ))}
         </div>
       )}
@@ -157,7 +173,7 @@ export function AttendanceLinksPage() {
       {showForm && (
         <CreateLinkModal onSubmit={handleCreate} onCancel={() => setShowForm(false)} submitting={createLink.isPending} />
       )}
-      {created && <LinkCreatedDialog link={created} onClose={() => setCreated(null)} />}
+      {shown && <LinkCreatedDialog link={shown.link} reopened={shown.reopened} onClose={() => setShown(null)} />}
     </div>
   )
 }
