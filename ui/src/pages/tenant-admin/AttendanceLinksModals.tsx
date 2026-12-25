@@ -7,16 +7,19 @@ import {
   DEFAULT_LINK_DAYS,
   attendanceLinkUrl,
   type AttendanceLinkCreated,
+  type LinkExpiryDays,
 } from '@/api/attendanceLinksApi'
 
-const DAY_CHOICES = [1, 7, DEFAULT_LINK_DAYS, 90]
+/** 0 in the <select> stands for "never expires" (sent as null). */
+const NEVER = 0
+const DAY_CHOICES = [1, 7, DEFAULT_LINK_DAYS, 90, 365, NEVER]
 
 export function CreateLinkModal({
   onSubmit,
   onCancel,
   submitting,
 }: {
-  onSubmit: (body: { label: string; expires_in_days: number }) => void
+  onSubmit: (body: { label: string; expires_in_days: LinkExpiryDays }) => void
   onCancel: () => void
   submitting: boolean
 }) {
@@ -24,7 +27,9 @@ export function CreateLinkModal({
   const [label, setLabel] = useState('')
   const [days, setDays] = useState(DEFAULT_LINK_DAYS)
   const { modalRef, handleBackdropKeyDown } = useModalA11y({ isOpen: true, onClose: onCancel })
-  const submit = () => { if (label.trim()) onSubmit({ label: label.trim(), expires_in_days: days }) }
+  const submit = () => {
+    if (label.trim()) onSubmit({ label: label.trim(), expires_in_days: days === NEVER ? null : days })
+  }
   return (
     <div className="modal-backdrop" onKeyDown={handleBackdropKeyDown} onClick={onCancel}>
       <div className="modal-card" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="link-add-title"
@@ -40,7 +45,9 @@ export function CreateLinkModal({
             <label htmlFor="link-days">{t('links.expiry_label')}</label>
             <select id="link-days" className="field-input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {DAY_CHOICES.map((d) => (
-                <option key={d} value={d}>{t('links.expiry_days', { days: d })}</option>
+                <option key={d} value={d}>
+                  {d === NEVER ? t('links.expiry_never') : t('links.expiry_days', { days: d })}
+                </option>
               ))}
             </select>
           </div>
@@ -56,8 +63,12 @@ export function CreateLinkModal({
   )
 }
 
-/** The link is readable only now: the server keeps just its hash. */
-export function LinkCreatedDialog({ link, onClose }: { link: AttendanceLinkCreated; onClose: () => void }) {
+/** Shows a link's URL to copy: right after creating it, or when copied again. */
+export function LinkCreatedDialog({ link, reopened = false, onClose }: {
+  link: AttendanceLinkCreated
+  reopened?: boolean
+  onClose: () => void
+}) {
   const { t } = useI18n()
   const { show } = useToast()
   const { modalRef, handleBackdropKeyDown } = useModalA11y({ isOpen: true, onClose })
@@ -68,7 +79,7 @@ export function LinkCreatedDialog({ link, onClose }: { link: AttendanceLinkCreat
       <div className="modal-card dev-token-dialog" ref={modalRef} role="dialog" aria-modal="true"
         aria-labelledby="link-created-title" onClick={(e) => e.stopPropagation()}>
         <div className="dev-token-head">
-          <h3 id="link-created-title" className="modal-title">{t('links.created_title', { label: link.label })}</h3>
+          <h3 id="link-created-title" className="modal-title">{t(reopened ? 'links.copy_title' : 'links.created_title', { label: link.label })}</h3>
           <button type="button" className="btn-icon" aria-label={t('common.close')} onClick={onClose}>
             <X size={16} />
           </button>

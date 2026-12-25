@@ -31,8 +31,7 @@ import { TrashPage } from '@/pages/tenant-admin/TrashPage'
 import { TenantBillingPage } from '@/pages/tenant-admin/TenantBillingPage'
 
 // Kiosk (public — device token auth)
-import { KioskPage } from '@/pages/kiosk/KioskPage'
-import { LinkKioskPage, SelfAttendancePage } from '@/pages/kiosk/KioskRoutes'
+import { AttendanceEntryPage, LinkKioskPage, SelfAttendancePage } from '@/pages/kiosk/KioskRoutes'
 
 // Embed (public — one-time embed-token auth, rendered inside a client app)
 import { EmbedEnrollPage } from '@/pages/embed/EmbedEnrollPage'
@@ -140,7 +139,7 @@ export function AppRouteTree() {
     {/* Public */}
     <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
     <Route path="/403" element={<ErrorBoundary><ForbiddenPage /></ErrorBoundary>} />
-    <Route path="/attendance" element={<ErrorBoundary><KioskPage /></ErrorBoundary>} />
+    <Route path="/attendance" element={<ErrorBoundary><AttendanceEntryPage /></ErrorBoundary>} />
     <Route path="/absen" element={<ErrorBoundary><LinkKioskPage /></ErrorBoundary>} />
     <Route
       path="/me/attendance"

@@ -60,6 +60,64 @@ const EMBED_IFRAME_SNIPPET = `<iframe src="{url-dari-langkah-mint}" allow="camer
   })
 </script>`
 
+const LINK_CREATE_SNIPPET = `# From YOUR backend (scope attendance:links). Do it once per location/screen.
+curl -X POST "${API_BASE_URL}/integration/attendance-links" \\
+  -H "X-API-Key: ntr_live_xxxxx" -H "Content-Type: application/json" \\
+  -d '{"label":"Lobi kantor","expires_in_days":null}'   # null = never expires; or 1-3650 days
+# 201 -> { "data": {
+#   "id": "…", "label": "Lobi kantor",
+#   "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…",   <- store this (get it again: GET …/{id}/token)
+#   "token": "ntr_att_…", "expires_at": null,
+#   "source": "api", "api_key_id": "…", "created_by_name": "<API key name>" } }`
+
+const LINK_OPEN_SNIPPET = `<!-- Open the stored url as a FULL page (new tab, mobile WebView, or a kiosk tablet).
+     Needs HTTPS + camera permission. Do not put it inside an <iframe>. -->
+<a href="{stored-url}" target="_blank" rel="noopener">Absen sekarang</a>
+
+// or from JS
+window.open(storedUrl, '_blank', 'noopener')`
+
+const LINK_MANAGE_SNIPPET = `# List every link of this tenant (dashboard- and API-made)
+curl -H "X-API-Key: ntr_live_xxxxx" "${API_BASE_URL}/integration/attendance-links"
+# -> [{ id, label, expires_at, revoked_at, last_used_at, source: "dashboard"|"api", created_by_name }]
+
+# Get an active link's url again (e.g. the stored url was lost)
+curl -H "X-API-Key: ntr_live_xxxxx" "${API_BASE_URL}/integration/attendance-links/{id}/token"
+# -> { "data": { "id": "…", "token": "ntr_att_…", "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…", … } }
+
+# Revoke a link (the url stops working immediately)
+curl -X POST -H "X-API-Key: ntr_live_xxxxx" \\
+  "${API_BASE_URL}/integration/attendance-links/{id}/revoke"`
+
+const LINK_RESULT_SNIPPET = `# Check-ins made through a link arrive like any other:
+GET /integration/attendance          -> items[].link_id = the link's id
+Webhook attendance.check_in / .check_out
+  { "user_id": "…", "full_name": "…", "type": "check_in", "status": "on_time",
+    "occurred_at": "…", "liveness_score": 0.99, "via": "link" }`
+
+/** Step: check-in screens for the client app, made and managed by its API key. */
+function AttendanceLinksStep() {
+  const { t } = useI18n()
+  const notes = ['li1', 'li2', 'li3', 'li4', 'li5', 'li6']
+  return (
+    <>
+      <p style={P}>{t('integration.links_step_desc')}</p>
+      <h4 style={H4}>{t('integration.links_step_create')}</h4>
+      <CodeBlock code={LINK_CREATE_SNIPPET} />
+      <h4 style={H4}>{t('integration.links_step_open')}</h4>
+      <CodeBlock code={LINK_OPEN_SNIPPET} />
+      <h4 style={H4}>{t('integration.links_step_manage')}</h4>
+      <CodeBlock code={LINK_MANAGE_SNIPPET} />
+      <h4 style={H4}>{t('integration.links_step_result')}</h4>
+      <CodeBlock code={LINK_RESULT_SNIPPET} />
+      <h4 style={H4}>{t('integration.links_step_notes')}</h4>
+      <ul style={{ fontSize: 13.5, color: 'var(--color-text-secondary)', lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
+        {notes.map((n) => <li key={n}>{t(`integration.links_note_${n}`)}</li>)}
+      </ul>
+    </>
+  )
+}
+
 function AiPromptTab() {
   const { t } = useI18n()
   // A ready-to-paste prompt the tenant's dev feeds to an AI coding assistant.
@@ -91,6 +149,16 @@ ENDPOINTS TO USE
 - POST /integration/embed-sessions
        body: { external_id, full_name, return_origin, is_minor }
        -> { url }  (a one-time enrollment page URL; expires ~15 min, single use)
+- POST /integration/attendance-links   (scope attendance:links)
+       body: { label, expires_in_days }   (expires_in_days: 1-3650, or null = never expires)
+       -> { data: { id, url, token, expires_at, source: "api" } }
+       url = ${EMBED_PAGE_BASE}/attendance#ntr_att_…  — a REUSABLE punch page: open it on a
+       shared tablet/phone and every enrolled person of this tenant can check in/out there.
+       Store the url on our side. Lost it? GET /integration/attendance-links/{id}/token
+       returns token + url again for an active link.
+- GET  /integration/attendance-links          -> all links (source "dashboard" | "api", created_by_name)
+- GET  /integration/attendance-links/{id}/token  -> token + url of an active link again
+- POST /integration/attendance-links/{id}/revoke
 
 WHAT TO BUILD
 1) Attendance dashboard: date-range filter + paginated table of records.
@@ -104,7 +172,9 @@ WHAT TO BUILD
       data.source === 'netra':
         - data.type === 'enroll:success' -> close modal, refresh enrolled status
         - data.type === 'enroll:error'   -> show data.message
-5) (Optional) A backend webhook receiver for real-time events
+5) "Attendance links" page: create a link (label + validity, incl. "never"),
+   show/copy its url, list links with status + where they were made, revoke.
+6) (Optional) A backend webhook receiver for real-time events
    (attendance.check_in, attendance.check_out, enrollment.completed), HMAC-signed.
 
 REQUIREMENTS
@@ -145,6 +215,11 @@ function ApiStepsTab() {
     "summary": { "received": 2, "created": 1, "updated": 1 }
   }, "error": null
 }`
+  const curlLink = `curl -X POST "${API_BASE_URL}/integration/attendance-links" \\
+  -H "X-API-Key: ntr_live_xxxxx" -H "Content-Type: application/json" \\
+  -d '{"label":"Lobi kantor","expires_in_days":null}'
+# -> { "data": { "id": "…", "url": "${EMBED_PAGE_BASE}/attendance#ntr_att_…",
+#                "expires_at": null, "source": "api", … } }`
   const sampleResponse = `{
   "data": {
     "items": [
@@ -186,6 +261,10 @@ function ApiStepsTab() {
       <CodeBlock code={curlPush} />
       <p style={{ ...P, marginTop: 10 }}>{t('integration.guide_push_resp')}</p>
       <CodeBlock code={pushResponse} />
+
+      <h4 style={H4}>{t('integration.guide_links_title')}</h4>
+      <p style={P}>{t('integration.guide_links_desc')}</p>
+      <CodeBlock code={curlLink} />
 
       <h4 style={H4}>{t('integration.guide_step5_title')}</h4>
       <p style={P}>{t('integration.guide_step5_desc')}</p>
@@ -277,7 +356,11 @@ export function IntegrationGuide() {
         <p style={{ ...P, marginTop: 10, color: 'var(--color-text-muted)' }}>{t('integration.step3_note')}</p>
       </Step>
 
-      <Step n={4} title={t('integration.step4_title')} last>
+      <Step n={4} title={t('integration.links_step_title')}>
+        <AttendanceLinksStep />
+      </Step>
+
+      <Step n={5} title={t('integration.step4_title')} last>
         <p style={P}>{t('integration.step4_body')}</p>
         <p style={{ ...P, marginTop: 6 }}>{t('integration.guide_webhook_desc')}</p>
       </Step>
