@@ -6,7 +6,17 @@ import type { KioskMode } from './useKioskCredential'
 const SELF_MODE: KioskMode = { kind: 'self' }
 
 /**
- * Punch screen opened from an attendance link: `/absen#<token>`.
+ * `/attendance`: with a link token in the fragment (`/attendance#ntr_att_…`)
+ * it is the link punch screen; without one it stays the legacy device kiosk.
+ */
+export function AttendanceEntryPage() {
+  const { hash } = useLocation()
+  return hash.replace(/^#/, '').trim() ? <LinkKioskPage /> : <KioskPage />
+}
+
+/**
+ * Punch screen opened from an attendance link: `/attendance#<token>` or
+ * `/absen#<token>`.
  * The token rides in the URL fragment, so browsers never send it to the
  * server in the request line or a Referer header.
  */

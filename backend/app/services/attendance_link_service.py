@@ -1,8 +1,10 @@
 """Attendance links — shareable, expiring punch URLs scoped to one tenant.
 
-A link replaces the registered kiosk device: the admin creates it, opens the
-URL on any screen, and everyone in the tenant can punch there. Only the token
-hash is stored; the plaintext is returned once on creation.
+A link replaces the registered kiosk device: a tenant admin (dashboard) or
+the client app (integration API key) creates it, the URL is opened on any
+screen, and everyone in the tenant can punch there. Links may never expire;
+each records where it was made. Only the token hash is stored; the plaintext
+is returned once on creation.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import generate_attendance_link_token, hash_attendance_link_token
-from app.models import AttendanceLink, Tenant, TenantStatus
+from app.models import ApiKey, AttendanceLink, Tenant, TenantStatus, User
 
 
 class LinkInvalidError(Exception):
@@ -27,7 +29,24 @@ class ResolvedLink:
     tenant_id: str
     tenant_name: str
     label: str
-    expires_at: datetime
+    expires_at: datetime | None
+
+
+@dataclass(frozen=True)
+class LinkOrigin:
+    """Who makes a link: a dashboard user or an integration API key."""
+
+    source: str  # "dashboard" | "api"
+    created_by: str | None = None
+    api_key_id: str | None = None
+
+    @classmethod
+    def dashboard(cls, user_id: str) -> LinkOrigin:
+        return cls(source="dashboard", created_by=user_id)
+
+    @classmethod
+    def api(cls, api_key_id: str) -> LinkOrigin:
+        return cls(source="api", api_key_id=api_key_id)
 
 
 async def create(
@@ -35,30 +54,45 @@ async def create(
     tenant_id: str,
     *,
     label: str,
-    expires_in_days: int,
-    created_by: str,
+    expires_in_days: int | None,
+    origin: LinkOrigin,
 ) -> tuple[AttendanceLink, str]:
-    """Create a link; return it with the plaintext token (never stored)."""
+    """Create a link (``expires_in_days=None`` never expires); return it with
+    the plaintext token (never stored)."""
     token = generate_attendance_link_token()
+    expires_at = (
+        None if expires_in_days is None else datetime.now(UTC) + timedelta(days=expires_in_days)
+    )
     link = AttendanceLink(
         tenant_id=tenant_id,
         label=label.strip(),
         token_hash=hash_attendance_link_token(token),
-        expires_at=datetime.now(UTC) + timedelta(days=expires_in_days),
-        created_by=created_by,
+        expires_at=expires_at,
+        created_by=origin.created_by,
+        source=origin.source,
+        api_key_id=origin.api_key_id,
     )
     session.add(link)
     await session.flush()
     return link, token
 
 
-async def list_links(session: AsyncSession, tenant_id: str) -> list[AttendanceLink]:
+async def list_links(
+    session: AsyncSession, tenant_id: str
+) -> list[tuple[AttendanceLink, str | None]]:
+    """The tenant's links, newest first, each with a readable creator name
+    (the admin's name, or the API key's name for links the client app made)."""
     rows = await session.execute(
-        select(AttendanceLink)
+        select(AttendanceLink, User.full_name, ApiKey.name)
+        .outerjoin(User, User.id == AttendanceLink.created_by)
+        .outerjoin(ApiKey, ApiKey.id == AttendanceLink.api_key_id)
         .where(AttendanceLink.tenant_id == tenant_id)
         .order_by(AttendanceLink.created_at.desc())
     )
-    return list(rows.scalars())
+    return [
+        (link, key_name if link.source == "api" else user_name)
+        for link, user_name, key_name in rows
+    ]
 
 
 async def revoke(session: AsyncSession, tenant_id: str, link_id: str) -> AttendanceLink | None:
@@ -93,7 +127,7 @@ async def resolve(session: AsyncSession, token: str, *, touch: bool) -> Resolved
         raise LinkInvalidError("Invalid attendance link")
     link, tenant = row
     now = datetime.now(UTC)
-    if link.revoked_at is not None or link.expires_at <= now:
+    if link.revoked_at is not None or (link.expires_at is not None and link.expires_at <= now):
         raise LinkInvalidError("Attendance link expired or revoked")
     if tenant.deleted_at is not None or tenant.status != TenantStatus.active:
         raise LinkInvalidError("Attendance link expired or revoked")

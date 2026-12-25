@@ -264,8 +264,8 @@ class AttendanceLink(Base, TimestampMixin):
     """Shareable attendance URL: anyone in the tenant can punch through it.
 
     Narrows face search to one tenant without a registered device or an admin
-    login on the shared screen. Only the token hash is stored; it expires and
-    can be revoked.
+    login on the shared screen. Only the token hash is stored; it may expire
+    and can be revoked. Made from the dashboard or by the client app's API key.
     """
 
     __tablename__ = "attendance_links"
@@ -277,9 +277,17 @@ class AttendanceLink(Base, TimestampMixin):
     )
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    #: None = never expires (still revocable).
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    #: Where the link was made: "dashboard" (tenant admin) or "api" (API key).
+    source: Mapped[str] = mapped_column(
+        String(16), default="dashboard", server_default="dashboard", nullable=False
+    )
+    api_key_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("api_keys.id", ondelete="SET NULL"), nullable=True
+    )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

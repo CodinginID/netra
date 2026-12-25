@@ -288,7 +288,8 @@ class DeviceRegistered(DeviceOut):
 # --------------------------------------------------------------------------- #
 class AttendanceLinkCreate(BaseModel):
     label: str = Field(min_length=1, max_length=255)
-    expires_in_days: int = Field(default=30, ge=1, le=365)
+    #: None = never expires (the link can still be revoked).
+    expires_in_days: int | None = Field(default=30, ge=1, le=3650)
 
 
 class AttendanceLinkOut(BaseModel):
@@ -296,16 +297,23 @@ class AttendanceLinkOut(BaseModel):
 
     id: str
     label: str
-    expires_at: datetime
+    expires_at: datetime | None
     revoked_at: datetime | None
     last_used_at: datetime | None
     created_at: datetime
+    #: "dashboard" (tenant admin) or "api" (client app via API key).
+    source: str
+    api_key_id: str | None = None
+    #: Admin's name or API key's name; None if that user/key is gone.
+    created_by_name: str | None = None
 
 
 class AttendanceLinkCreated(AttendanceLinkOut):
     """Carries the plaintext token — returned once, only its hash is stored."""
 
     token: str
+    #: Ready-to-open punch URL (token in the fragment).
+    url: str | None = None
 
 
 class AttendanceLinkInfo(BaseModel):
@@ -313,7 +321,7 @@ class AttendanceLinkInfo(BaseModel):
 
     label: str
     tenant_name: str
-    expires_at: datetime
+    expires_at: datetime | None
 
 
 # --------------------------------------------------------------------------- #
@@ -330,6 +338,7 @@ API_SCOPES: dict[str, str] = {
     "devices:write": "Register / manage devices",
     "reports:read": "Read reports and exports",
     "embed:enroll": "Mint sesi embed untuk enrollment wajah",
+    "attendance:links": "Buat, lihat & cabut link absensi",
 }
 
 

@@ -18,6 +18,7 @@ from app.api.v1 import (
     enrollment,
     health,
     integration,
+    integration_links,
     onboarding,
     reports,
     schedules,
@@ -46,6 +47,7 @@ api_router.include_router(reports.router)
 api_router.include_router(webhooks.router)
 api_router.include_router(api_keys.router)
 api_router.include_router(integration.router)
+api_router.include_router(integration_links.router)
 api_router.include_router(embed.router)
 api_router.include_router(trash.router)
 api_router.include_router(billing.router)

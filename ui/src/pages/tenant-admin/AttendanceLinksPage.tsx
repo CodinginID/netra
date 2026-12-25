@@ -4,7 +4,12 @@ import { Link as RouterLink } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { useToast } from '@/components/Toast'
 import { useI18n } from '@/store/i18nStore'
-import { linkState, type AttendanceLink, type AttendanceLinkCreated } from '@/api/attendanceLinksApi'
+import {
+  linkState,
+  type AttendanceLink,
+  type AttendanceLinkCreated,
+  type LinkExpiryDays,
+} from '@/api/attendanceLinksApi'
 import {
   useAttendanceLinks,
   useCreateAttendanceLink,
@@ -20,7 +25,25 @@ import '@/styles/pages/devices.css'
 import '@/styles/enrollment.css'
 import '@/styles/pages/attendance-links.css'
 
+type Translate = ReturnType<typeof useI18n>['t']
+
 const STATE_CHIP = { active: 'ops-chip--g', expired: 'ops-chip--w', revoked: 'ops-chip--r' } as const
+
+function expiryText(link: AttendanceLink, t: Translate, locale: string): string {
+  const state = linkState(link)
+  if (state !== 'active') {
+    return t('links.ended_on', { date: shortDate(link.revoked_at ?? link.expires_at, locale) ?? '' })
+  }
+  if (!link.expires_at) return t('links.never_expires')
+  return t('links.expires_on', { date: shortDate(link.expires_at, locale) ?? '' })
+}
+
+/** Where the link was made, so both dashboards can tell them apart. */
+function sourceText(link: AttendanceLink, t: Translate): string {
+  const key = link.source === 'api' ? 'links.source_api' : 'links.source_dashboard'
+  const name = link.created_by_name ?? t('links.source_unknown')
+  return t(key, { name })
+}
 
 function LinkRow({ link, onRevoke, busy }: { link: AttendanceLink; onRevoke: () => void; busy: boolean }) {
   const { t, locale } = useI18n()
@@ -32,9 +55,9 @@ function LinkRow({ link, onRevoke, busy }: { link: AttendanceLink; onRevoke: () 
       <div className="lnk-main">
         <div className="ops-card-title">{link.label}</div>
         <div className="ops-card-sub">
-          {state === 'active'
-            ? t('links.expires_on', { date: shortDate(link.expires_at, locale) ?? '' })
-            : t('links.ended_on', { date: shortDate(link.revoked_at ?? link.expires_at, locale) ?? '' })}
+          {sourceText(link, t)}
+          {' · '}
+          {expiryText(link, t, locale)}
           {' · '}
           {used ? t('links.last_used', { when: used }) : t('links.never_used')}
         </div>
@@ -85,7 +108,7 @@ export function AttendanceLinksPage() {
   const revokeLink = useRevokeAttendanceLink()
   const fail = (err: unknown) => show(err instanceof Error ? err.message : t('links.failed'), 'error')
 
-  const handleCreate = (body: { label: string; expires_in_days: number }) =>
+  const handleCreate = (body: { label: string; expires_in_days: LinkExpiryDays }) =>
     createLink.mutate(body, {
       onSuccess: (link) => { setShowForm(false); setCreated(link) },
       onError: fail,

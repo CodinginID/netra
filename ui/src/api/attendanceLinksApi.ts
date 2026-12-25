@@ -4,13 +4,21 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 export const DEFAULT_LINK_DAYS = 30
 
+/** `null` expiry = the link never expires (still revocable). */
+export type LinkExpiryDays = number | null
+
 export interface AttendanceLink {
   id: string
   label: string
-  expires_at: string
+  expires_at: string | null
   revoked_at: string | null
   last_used_at: string | null
   created_at: string
+  /** Made by a tenant admin here, or by the client app with an API key. */
+  source: 'dashboard' | 'api'
+  api_key_id: string | null
+  /** Admin's name or API key's name; null if that user/key is gone. */
+  created_by_name: string | null
 }
 
 /** Returned once on creation — the only time the token is readable. */
@@ -30,7 +38,7 @@ export function listAttendanceLinks(token: string): Promise<AttendanceLink[]> {
 
 export function createAttendanceLink(
   token: string,
-  body: { label: string; expires_in_days: number },
+  body: { label: string; expires_in_days: LinkExpiryDays },
 ): Promise<AttendanceLinkCreated> {
   return apiFetch<AttendanceLinkCreated>(`${API_BASE}/attendance-links`, token, {
     method: 'POST',
@@ -55,12 +63,16 @@ export function putTenantConfig(token: string, config: TenantConfig): Promise<Te
   })
 }
 
-/** Full punch URL for a link token; the token stays in the fragment. */
+/**
+ * Full punch URL for a link token; the token stays in the fragment.
+ * `/attendance` is the address client apps already use; `/absen` still works.
+ */
 export function attendanceLinkUrl(token: string): string {
-  return `${window.location.origin}/absen#${encodeURIComponent(token)}`
+  return `${window.location.origin}/attendance#${encodeURIComponent(token)}`
 }
 
 export function linkState(link: AttendanceLink, now = Date.now()): 'active' | 'expired' | 'revoked' {
   if (link.revoked_at) return 'revoked'
+  if (!link.expires_at) return 'active'
   return new Date(link.expires_at).getTime() <= now ? 'expired' : 'active'
 }

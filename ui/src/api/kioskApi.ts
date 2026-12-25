@@ -107,7 +107,7 @@ export class KioskError extends Error {
 export interface AttendanceLinkInfo {
   label: string
   tenant_name: string
-  expires_at: string
+  expires_at: string | null
 }
 
 /** Describe the link a punch screen was opened from; throws on an unusable link. */

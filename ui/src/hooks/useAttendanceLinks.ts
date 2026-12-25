@@ -24,7 +24,7 @@ export function useCreateAttendanceLink() {
   const call = useScopedCall()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { label: string; expires_in_days: number }) =>
+    mutationFn: (body: { label: string; expires_in_days: linksApi.LinkExpiryDays }) =>
       call((t) => linksApi.createAttendanceLink(t, body)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance-links'] }),
   })
