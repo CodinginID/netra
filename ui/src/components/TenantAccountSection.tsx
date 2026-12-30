@@ -2,54 +2,58 @@ import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { useTenants, useUsers } from '@/hooks/useApiQueries'
 import { useAuthStore } from '@/store/authStore'
-import { useI18n } from '@/store/i18nStore'
+import { localeTag, useI18n } from '@/store/i18nStore'
+import { SettingsRow, SettingsSection } from '@/components/SettingsSection'
+import { initials } from '@/components/accountLabel'
 import { ResetPasswordModal } from '@/components/ResetPasswordModal'
 import type { UserOut } from '@/api/adminApi'
 
 const STAFF_ROLES = new Set(['tenant_admin', 'supervisor'])
-const muted = { fontSize: 13, color: 'var(--color-text-secondary)' }
 
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0' }}>
-      <span style={muted}>{label}</span>
-      <span style={{ fontWeight: 500, textAlign: 'right' }}>{value}</span>
+    <div className="set-row set-row--info">
+      <span className="set-row-sub">{label}</span>
+      <span className="set-value">{value}</span>
     </div>
   )
 }
 
 function TenantInfoCard({ tenantId }: { tenantId: string }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { data } = useTenants({ limit: 1000 })
   const tenant = data?.items.find((x) => x.id === tenantId)
   if (!tenant) return null
+  const created = new Date(tenant.created_at).toLocaleDateString(localeTag(locale), { dateStyle: 'long' })
   return (
-    <div className="data-card" style={{ padding: 20 }}>
-      <h3 style={{ margin: '0 0 8px' }}>{t('account.tenant_info')}</h3>
+    <SettingsSection title={t('account.tenant_info')}>
       <InfoRow label={t('account.tenant_name')} value={tenant.name} />
       <InfoRow label={t('account.tenant_slug')} value={tenant.slug} />
       <InfoRow label={t('account.status')} value={tenant.status === 'active' ? t('active') : t('suspended')} />
-      <InfoRow label={t('account.created_at')} value={new Date(tenant.created_at).toLocaleDateString()} />
-    </div>
+      <InfoRow label={t('account.created_at')} value={created} />
+    </SettingsSection>
   )
 }
 
 function StaffRow({ user, canReset, onReset }: { user: UserOut; canReset: boolean; onReset: () => void }) {
   const { t } = useI18n()
-  const roleLabel = user.role === 'tenant_admin' ? t('users.role_admin') : t('users.role_supervisor')
+  const isAdmin = user.role === 'tenant_admin'
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--color-border)' }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 500 }}>{user.full_name}</div>
-        <div style={{ ...muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email ?? '-'}</div>
-      </div>
-      <span className={user.role === 'tenant_admin' ? 'badge badge-blue' : 'badge badge-gray'}>{roleLabel}</span>
+    <SettingsRow
+      title={user.full_name}
+      sub={user.email ?? '-'}
+      lead={<span className="set-avatar" aria-hidden>{initials(user.full_name)}</span>}
+      stack
+    >
+      <span className={isAdmin ? 'badge badge-blue' : 'badge badge-gray'}>
+        {isAdmin ? t('users.role_admin') : t('users.role_supervisor')}
+      </span>
       {canReset && (
-        <button type="button" className="btn btn-ghost" onClick={onReset} title={t('account.reset_button')}>
-          <KeyRound size={14} /> {t('account.reset_button')}
+        <button type="button" className="set-btn" onClick={onReset}>
+          <KeyRound size={15} /> {t('account.reset_button')}
         </button>
       )}
-    </div>
+    </SettingsRow>
   )
 }
 
@@ -61,25 +65,23 @@ function StaffAccountsCard() {
   const [target, setTarget] = useState<UserOut | null>(null)
   const staff = (data?.items ?? []).filter((u) => STAFF_ROLES.has(u.role))
   return (
-    <div className="data-card" style={{ padding: 20 }}>
-      <h3 style={{ margin: '0 0 4px' }}>{t('account.staff_title')}</h3>
-      <p style={{ ...muted, margin: '0 0 8px' }}>{t('account.staff_desc')}</p>
-      {isLoading && <p style={muted}>{t('common.loading')}</p>}
-      {!isLoading && staff.length === 0 && <p style={muted}>{t('account.staff_empty')}</p>}
+    <SettingsSection title={t('account.staff_title')} desc={t('account.staff_desc')}>
+      {isLoading && <p className="set-note">{t('common.loading')}</p>}
+      {!isLoading && staff.length === 0 && <p className="set-note">{t('account.staff_empty')}</p>}
       {staff.map((u) => (
         <StaffRow key={u.id} user={u} canReset={u.id !== myId} onReset={() => setTarget(u)} />
       ))}
       {target && <ResetPasswordModal user={target} onClose={() => setTarget(null)} />}
-    </div>
+    </SettingsSection>
   )
 }
 
-/** Account section of the tenant Settings page: tenant info + staff accounts. */
+/** Tenant part of the Settings page: tenant info + staff accounts. */
 export function TenantAccountSection({ tenantId }: { tenantId: string | null }) {
   return (
-    <div style={{ display: 'grid', gap: 16, maxWidth: 640, marginBottom: 16 }}>
+    <>
       {tenantId && <TenantInfoCard tenantId={tenantId} />}
       <StaffAccountsCard />
-    </div>
+    </>
   )
 }

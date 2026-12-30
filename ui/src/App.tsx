@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { KeyboardShortcuts } from '@/components/KeyboardShortcuts'
 import { OnboardingTooltips } from '@/components/OnboardingTooltips'
 import { ProtectedRoute } from '@/router/ProtectedRoute'
+import { UpdateNotice } from '@/components/UpdateNotice'
 import { RouteFade } from '@/components/RouteFade'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RootRedirect } from '@/pages/RootRedirect'
@@ -122,6 +123,7 @@ function AppRoutes() {
       <OnboardingTooltips />
       <BrowserRouter>
         <AppRouteTree />
+        <UpdateNotice />
       </BrowserRouter>
     </ToastProvider>
   )

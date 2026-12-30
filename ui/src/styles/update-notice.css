@@ -1,0 +1,37 @@
+/* "New version ready" notice (components/UpdateNotice.tsx). */
+.upd {
+  position: fixed; right: 24px; bottom: 24px; z-index: 1300;
+  display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: min(440px, calc(100vw - 24px)); padding: 12px 12px 12px 14px;
+  background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  animation: updIn 0.25s var(--ease-smooth);
+}
+.upd-icon {
+  display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px;
+  border-radius: var(--radius-md); background: var(--color-brand-light); color: var(--color-brand);
+}
+.upd-text { display: grid; gap: 1px; min-width: 0; font-size: 0.8125rem; line-height: 1.4; }
+.upd-text strong { font-size: 0.875rem; }
+.upd-text span { color: var(--color-text-secondary); }
+.upd-reload {
+  flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-md);
+  background: var(--gradient-brand); color: #fff; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.upd-reload:hover { background: var(--gradient-brand-hover); }
+.upd-close {
+  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text-muted); cursor: pointer;
+}
+.upd-close:hover { background: var(--color-brand-light); color: var(--color-text); }
+.upd-reload:focus-visible, .upd-close:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@keyframes updIn { from { opacity: 0; transform: translateY(12px); } }
+
+/* Above the bottom navigation. */
+@media (max-width: 768px) {
+  .upd { left: 12px; right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto; max-width: none; }
+  .upd-text { flex: 1; }
+  .upd-reload { min-height: 44px; }
+  .upd-close { width: 40px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .upd { animation: none; } }

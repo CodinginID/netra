@@ -7,6 +7,7 @@ import { useI18n } from '@/store/i18nStore'
 import { NotificationBell } from '@/components/NotificationBell'
 import { ProfileMenu } from '@/components/ProfileMenu'
 import { ChangePasswordModal } from '@/components/ChangePasswordModal'
+import { initials, roleLabel } from '@/components/accountLabel'
 import { MobileBottomNav } from '@/components/MobileBottomNav'
 import { SidebarNav } from '@/components/nav/SidebarNav'
 import { activeLeaf } from '@/components/nav/navConfig'
@@ -24,16 +25,6 @@ interface DashboardLayoutProps {
   children: React.ReactNode
   /** Optional element rendered in the topbar (e.g. tenant switcher for super admins). */
   headerSlot?: React.ReactNode
-}
-
-function roleLabel(role?: string | null): string {
-  if (!role) return ''
-  return role.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-}
-
-function initials(name: string): string {
-  const parts = name.split(/[\s._@-]+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?'
 }
 
 export function DashboardLayout({

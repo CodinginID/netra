@@ -2,23 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, KeyRound, LogOut, Moon, Sun } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
+import { initials, roleLabel } from '@/components/accountLabel'
 import { useMe } from '@/hooks/useMe'
 import { useI18n } from '@/store/i18nStore'
-
-function initials(src?: string | null): string {
-  const s = src ?? '?'
-  return s
-    .split(/[_\s]/)
-    .map((p) => p.charAt(0))
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-}
-
-function roleLabel(role?: string | null): string {
-  if (!role) return ''
-  return role.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-}
 
 /**
  * Consolidated topbar account menu. Collapses what used to be scattered across

@@ -12,6 +12,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-31',
+    notes: {
+      id: [
+        'Pemberitahuan saat versi baru tersedia, dengan tombol Muat ulang',
+        'Halaman Pengaturan baru: profil, tema, bahasa, dan akun login lebih rapi',
+        'Tombol Periksa pembaruan di Pengaturan',
+      ],
+      en: [
+        'A notice with a Reload button when a new version is ready',
+        'New Settings page: profile, theme, language and login accounts, better organised',
+        'Check for updates button in Settings',
+      ],
+    },
+  },
+  {
     version: '0.3.0',
     date: '2026-12-30',
     notes: {

@@ -1,46 +1,29 @@
-import { Select } from '@/components/Select'
-import { useI18n } from '@/store/i18nStore'
-import { useAuthStore } from '@/store/authStore'
-import { useTenantContext } from '@/hooks/useTenantContext'
-import { TenantAccountSection } from '@/components/TenantAccountSection'
 import { AboutSection } from '@/components/AboutSection'
+import { AppearanceSection } from '@/components/AppearanceSection'
+import { ProfileSection } from '@/components/ProfileSection'
+import { TenantAccountSection } from '@/components/TenantAccountSection'
+import { useTenantContext } from '@/hooks/useTenantContext'
+import { useAuthStore } from '@/store/authStore'
+import { useI18n } from '@/store/i18nStore'
 
 export function SettingsPage() {
-  const { t, locale, setLocale } = useI18n()
+  const { t } = useI18n()
   const role = useAuthStore((s) => s.role)
   const { tenantId } = useTenantContext()
   // Super admin inside a tenant view, or a tenant admin in their own area.
-  // Supervisors can't manage accounts, so they only get the language setting.
+  // Supervisors can't manage accounts, so they don't get that section.
   const showAccounts = (role === 'super_admin' && !!tenantId) || role === 'tenant_admin'
 
   return (
-    <div>
+    <div className="set">
       <div className="page-header">
         <h2>{t('settings.title')}</h2>
+        <p>{t('settings.subtitle')}</p>
       </div>
-
+      {/* Inside a tenant view the page is about that tenant, not the super admin. */}
+      {!tenantId && <ProfileSection />}
       {showAccounts && <TenantAccountSection tenantId={tenantId} />}
-
-      <div className="data-card" style={{ maxWidth: 480 }}>
-        <div style={{ padding: 20 }}>
-          <div className="field">
-            <label htmlFor="locale-select">{t('settings.language')}</label>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 8px' }}>
-              {t('settings.language_desc')}
-            </p>
-            <Select
-              id="locale-select"
-              value={locale}
-              onChange={setLocale}
-              options={[
-                { value: 'id', label: t('settings.language_id') },
-                { value: 'en', label: t('settings.language_en') },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
-
+      <AppearanceSection />
       <AboutSection />
     </div>
   )
