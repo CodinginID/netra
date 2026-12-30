@@ -1,5 +1,5 @@
 import { apiErrorMessage } from '@/api/apiError'
-import type { ApiResponse, AuthTokens, LoginRequest } from '@/types/auth'
+import type { ApiResponse, AuthTokens, LoginRequest, Me } from '@/types/auth'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
@@ -38,6 +38,16 @@ export async function refreshApi(refreshToken: string): Promise<AuthTokens> {
     body: JSON.stringify({ refresh_token: refreshToken }),
   })
   const json: ApiResponse<AuthTokens> = await res.json().catch(() => ({ data: null, error: 'parse' }))
+  if (!res.ok || json.error || !json.data) {
+    throw new Error(apiErrorMessage(json, res.status))
+  }
+  return json.data
+}
+
+/** The signed-in user's own name and email. */
+export async function meApi(accessToken: string): Promise<Me> {
+  const res = await fetch(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  const json: ApiResponse<Me> = await res.json().catch(() => ({ data: null, error: 'parse' }))
   if (!res.ok || json.error || !json.data) {
     throw new Error(apiErrorMessage(json, res.status))
   }

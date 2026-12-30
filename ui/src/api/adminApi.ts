@@ -484,6 +484,17 @@ export async function dailyReport(token: string, date: string): Promise<Attendan
   )
 }
 
+export interface TrendDay {
+  date: string
+  present: number
+  /** Members who existed on that day, not today's roster. */
+  total: number
+}
+
+export async function attendanceTrend(token: string, from: string, to: string): Promise<TrendDay[]> {
+  return apiFetch<TrendDay[]>(`${API_BASE}/reports/attendance/trend?from=${from}&to=${to}`, token)
+}
+
 // --------------------------------------------------------------------------- //
 // Daily roster status (who's attended / absent today)
 // --------------------------------------------------------------------------- //

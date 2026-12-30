@@ -12,6 +12,28 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-30',
+    notes: {
+      id: [
+        'Sapaan dan menu akun menampilkan nama Anda, bukan ID',
+        'Link absensi punya kode QR untuk dipindai dari tablet atau HP',
+        'Konfirmasi sebelum mencabut link atau mematikan kiosk lama',
+        'Tombol Keluar di halaman absen mandiri',
+        'Tren 7 hari dihitung dari jumlah anggota pada hari itu',
+        'Tampilan baru untuk semua pilihan dropdown',
+      ],
+      en: [
+        'The greeting and account menu show your name instead of an ID',
+        'Attendance links have a QR code to scan from a tablet or phone',
+        'Confirmation before revoking a link or turning off old kiosks',
+        'Sign out button on the self check-in screen',
+        'The 7-day trend uses the number of members on each day',
+        'New look for every dropdown',
+      ],
+    },
+  },
+  {
     version: '0.2.0',
     date: '2026-12-30',
     notes: {

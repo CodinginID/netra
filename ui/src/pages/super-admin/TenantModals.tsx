@@ -5,6 +5,7 @@ import type { TenantOut } from '@/api/adminApi'
 import { useToast } from '@/components/Toast'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { useCreateTenant } from '@/hooks/useApiMutations'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import '@/styles/pages/super-admin.css'
 
@@ -175,16 +176,16 @@ export function CreateTenantModal({ onClose, onCreated }: CreateModalProps) {
 
           <div className="field">
             <label htmlFor="tenant-vertical">{t('tenant.form_vertical')}</label>
-            <select
+            <Select
               id="tenant-vertical"
-              className="field-input"
               value={vertical}
-              onChange={(e) => setVertical(e.target.value as 'company' | 'school' | 'university')}
-            >
-              <option value="company">{t('tenant.option_company')}</option>
-              <option value="school">{t('tenant.option_school')}</option>
-              <option value="university">{t('tenant.option_university')}</option>
-            </select>
+              onChange={setVertical}
+              options={[
+                { value: 'company', label: t('tenant.option_company') },
+                { value: 'school', label: t('tenant.option_school') },
+                { value: 'university', label: t('tenant.option_university') },
+              ]}
+            />
           </div>
 
           <div className="modal-footer">

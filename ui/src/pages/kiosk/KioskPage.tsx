@@ -61,6 +61,8 @@ export function KioskPage({ mode = DEVICE_MODE }: { mode?: KioskMode }) {
   const isSelf = mode.kind === 'self'
   // Members have no dashboard to return to — their home is this screen.
   const isStaff = useAuthStore((s) => s.role) !== 'end_user'
+  const logout = useAuthStore((s) => s.logout)
+  const signOut = () => { logout(); navigate('/login', { replace: true }) }
 
   const { credential, blocked, block, linkInfo, device } = useKioskCredential(mode)
   const [showSetup, setShowSetup] = useState(false)
@@ -346,6 +348,7 @@ export function KioskPage({ mode = DEVICE_MODE }: { mode?: KioskMode }) {
         t={t}
         subtitle={linkInfo ? `${linkInfo.tenant_name} · ${linkInfo.label}` : undefined}
         onSetup={mode.kind === 'device' ? () => setShowSetup((v) => !v) : undefined}
+        onSignOut={isSelf ? signOut : undefined}
       />
 
       {showSetup && mode.kind === 'device' && (

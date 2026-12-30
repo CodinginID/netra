@@ -56,7 +56,7 @@ export function AboutSection() {
       </button>
       {open && (
         <ul id="release-history" style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
-          {RELEASES.map((r) => <ReleaseItem key={r.date} release={r} locale={locale} />)}
+          {RELEASES.map((r) => <ReleaseItem key={r.version ?? r.date} release={r} locale={locale} />)}
         </ul>
       )}
     </div>

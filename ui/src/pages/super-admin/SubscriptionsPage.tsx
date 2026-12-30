@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Plus, Ban } from 'lucide-react'
 import { useToast } from '@/components/Toast'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import { useSubscription } from '@/hooks/useApiQueries'
 import { useCreateSubscription, useCancelSubscription } from '@/hooks/useApiMutations'
@@ -61,46 +62,36 @@ function CreateSubscriptionModal({ onClose, onCreated }: CreateSubscriptionModal
         <form onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="sub-tenant-id">{t('billing.usage.tenant')}</label>
-            <select
+            <Select
               id="sub-tenant-id"
-              className="field-input"
               value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              required
-            >
-              <option value="">{t('billing_page.choose_tenant')}</option>
-              {tenants.map((tn) => (
-                <option key={tn.id} value={tn.id}>{tn.name} ({tn.slug})</option>
-              ))}
-            </select>
+              onChange={setTenantId}
+              placeholder={t('billing_page.choose_tenant')}
+              options={tenants.map((tn) => ({ value: tn.id, label: `${tn.name} (${tn.slug})` }))}
+            />
           </div>
           <div className="field">
             <label htmlFor="sub-plan-id">{t('billing.usage.plan')}</label>
-            <select
+            <Select
               id="sub-plan-id"
-              className="field-input"
               value={planId}
-              onChange={(e) => setPlanId(e.target.value)}
-              required
-            >
-              <option value="">{t('billing_page.choose_plan')}</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id} disabled={!p.is_active}>{p.name} ({p.code})</option>
-              ))}
-            </select>
+              onChange={setPlanId}
+              placeholder={t('billing_page.choose_plan')}
+              options={plans.map((p) => ({ value: p.id, label: `${p.name} (${p.code})`, disabled: !p.is_active }))}
+            />
           </div>
           <div className="field">
             <label htmlFor="sub-cycle">{t('subscription.billing_cycle')}</label>
-            <select
+            <Select
               id="sub-cycle"
-              className="field-input"
               value={billingCycle}
-              onChange={(e) => setBillingCycle(e.target.value as 'annual' | 'semiannual' | 'monthly')}
-            >
-              <option value="annual">{t('billing_page.cycle_annual')}</option>
-              <option value="semiannual">{t('billing_page.cycle_semiannual')}</option>
-              <option value="monthly">{t('billing_page.cycle_monthly')}</option>
-            </select>
+              onChange={setBillingCycle}
+              options={[
+                { value: 'annual', label: t('billing_page.cycle_annual') },
+                { value: 'semiannual', label: t('billing_page.cycle_semiannual') },
+                { value: 'monthly', label: t('billing_page.cycle_monthly') },
+              ]}
+            />
           </div>
           <div className="field">
             <label htmlFor="sub-discount">{t('subscription.discount_pct')}</label>
@@ -140,7 +131,7 @@ function CreateSubscriptionModal({ onClose, onCreated }: CreateSubscriptionModal
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={createSubscription.isPending}>
               {t('common.cancel')}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={createSubscription.isPending}>
+            <button type="submit" className="btn btn-primary" disabled={createSubscription.isPending || !tenantId || !planId}>
               {createSubscription.isPending ? t('common.creating') : t('common.create')}
             </button>
           </div>

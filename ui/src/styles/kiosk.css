@@ -127,6 +127,7 @@
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
+.kiosk-signout-btn { width: auto; padding: 0 14px; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .kiosk-setup-btn:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
 
 /* ── Setup panel ── */
@@ -373,6 +374,7 @@
   .kiosk-top-time { font-size: 30px; }
   .kiosk-top-date { font-size: 12px; }
   .kiosk-setup-btn { width: 34px; height: 34px; }
+  .kiosk-signout-btn { width: auto; height: 40px; padding: 0 12px; }
   .kiosk-ring { width: min(220px, 58vw); }
   .kiosk-banners { top: 80px; }
   .kiosk-banner { font-size: 13px; border-radius: 16px; }

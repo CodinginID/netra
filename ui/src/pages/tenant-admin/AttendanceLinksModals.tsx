@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Copy, ExternalLink, X } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { useToast } from '@/components/Toast'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import {
   DEFAULT_LINK_DAYS,
@@ -10,7 +12,7 @@ import {
   type LinkExpiryDays,
 } from '@/api/attendanceLinksApi'
 
-/** 0 in the <select> stands for "never expires" (sent as null). */
+/** 0 in the dropdown stands for "never expires" (sent as null). */
 const NEVER = 0
 const DAY_CHOICES = [1, 7, DEFAULT_LINK_DAYS, 90, 365, NEVER]
 
@@ -43,13 +45,11 @@ export function CreateLinkModal({
           </div>
           <div className="field">
             <label htmlFor="link-days">{t('links.expiry_label')}</label>
-            <select id="link-days" className="field-input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              {DAY_CHOICES.map((d) => (
-                <option key={d} value={d}>
-                  {d === NEVER ? t('links.expiry_never') : t('links.expiry_days', { days: d })}
-                </option>
-              ))}
-            </select>
+            <Select id="link-days" value={days} onChange={setDays}
+              options={DAY_CHOICES.map((d) => ({
+                value: d,
+                label: d === NEVER ? t('links.expiry_never') : t('links.expiry_days', { days: d }),
+              }))} />
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('common.cancel')}</button>
@@ -85,6 +85,11 @@ export function LinkCreatedDialog({ link, reopened = false, onClose }: {
           </button>
         </div>
         <p className="dev-token-warning">{t('links.created_warning')}</p>
+        <div className="lnk-qr">
+          {/* Always dark on white: many scanners fail on inverted codes. */}
+          <QRCodeSVG value={url} size={184} marginSize={3} title={t('links.qr_title', { label: link.label })} />
+          <span>{t('links.qr_hint')}</span>
+        </div>
         <div className="dev-token-box">
           <code>{url}</code>
           <button type="button" className="btn btn-primary btn-sm" onClick={copy}>

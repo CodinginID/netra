@@ -15,6 +15,7 @@ from app.schemas import (
     EmailCheckResponse,
     Envelope,
     LoginRequest,
+    MeResponse,
     RefreshRequest,
     TokenResponse,
 )
@@ -84,6 +85,25 @@ async def refresh(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     return Envelope(data=tokens)
+
+
+@router.get("/me", response_model=Envelope[MeResponse])
+async def me(
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_db_unscoped),
+) -> Envelope[MeResponse]:
+    """The caller's own name and email (the JWT only carries the user id)."""
+    try:
+        user = await auth_service.current_user(session, user_id=principal.subject)
+    except auth_service.AuthError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    return Envelope(
+        data=MeResponse(id=user.id, full_name=user.full_name, email=user.email, role=user.role)
+    )
 
 
 @router.post("/change-password", response_model=Envelope[dict])

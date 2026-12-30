@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { useToast } from '@/components/Toast'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import { usePlans } from '@/hooks/useApiQueries'
 import { useCreatePlan, useUpdatePlan, useDeletePlan } from '@/hooks/useApiMutations'
@@ -73,16 +74,16 @@ function CreatePlanModal({ onClose, onCreated }: CreatePlanModalProps) {
           </div>
           <div className="field">
             <label htmlFor="plan-cycle">{t('plan.default_billing_cycle')}</label>
-            <select
+            <Select
               id="plan-cycle"
-              className="field-input"
               value={defaultBillingCycle}
-              onChange={(e) => setDefaultBillingCycle(e.target.value as 'annual' | 'semiannual' | 'monthly')}
-            >
-              <option value="annual">{t('billing_page.cycle_annual')}</option>
-              <option value="semiannual">{t('billing_page.cycle_semiannual')}</option>
-              <option value="monthly">{t('billing_page.cycle_monthly')}</option>
-            </select>
+              onChange={setDefaultBillingCycle}
+              options={[
+                { value: 'annual', label: t('billing_page.cycle_annual') },
+                { value: 'semiannual', label: t('billing_page.cycle_semiannual') },
+                { value: 'monthly', label: t('billing_page.cycle_monthly') },
+              ]}
+            />
           </div>
           <div className="field">
             <label htmlFor="plan-currency">{t('plan.currency')}</label>
@@ -158,16 +159,16 @@ function EditPlanModal({ plan, onClose, onUpdated }: EditPlanModalProps) {
           </div>
           <div className="field">
             <label htmlFor="edit-plan-cycle">{t('plan.default_billing_cycle')}</label>
-            <select
+            <Select
               id="edit-plan-cycle"
-              className="field-input"
               value={defaultBillingCycle}
-              onChange={(e) => setDefaultBillingCycle(e.target.value as 'annual' | 'semiannual' | 'monthly')}
-            >
-              <option value="annual">{t('billing_page.cycle_annual')}</option>
-              <option value="semiannual">{t('billing_page.cycle_semiannual')}</option>
-              <option value="monthly">{t('billing_page.cycle_monthly')}</option>
-            </select>
+              onChange={setDefaultBillingCycle}
+              options={[
+                { value: 'annual', label: t('billing_page.cycle_annual') },
+                { value: 'semiannual', label: t('billing_page.cycle_semiannual') },
+                { value: 'monthly', label: t('billing_page.cycle_monthly') },
+              ]}
+            />
           </div>
           <div className="field">
             <label htmlFor="edit-plan-currency">{t('plan.currency')}</label>

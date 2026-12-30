@@ -65,6 +65,15 @@ class TokenResponse(BaseModel):
     role: Role
 
 
+class MeResponse(BaseModel):
+    """The signed-in user's own profile, for greeting and account menu."""
+
+    id: str
+    full_name: str
+    email: str | None
+    role: Role
+
+
 class EmailCheckRequest(BaseModel):
     email: EmailStr
 

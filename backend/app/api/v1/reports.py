@@ -36,6 +36,9 @@ _EXPORT_COLUMNS = [
 ]
 
 
+MAX_TREND_DAYS = 31
+
+
 # --------------------------------------------------------------------------- #
 # Local response models (kept here per file-ownership constraints)
 # --------------------------------------------------------------------------- #
@@ -133,6 +136,35 @@ async def monthly_report(
     year, mon = _parse_month(month)
     recap = await report_service.monthly_recap(session, year, mon, tenant_id_of(principal))
     return Envelope(data=_to_recap_out(recap))
+
+
+class TrendDayOut(BaseModel):
+    date: date
+    present: int
+    total: int
+
+
+@router.get("/attendance/trend", response_model=Envelope[list[TrendDayOut]])
+async def attendance_trend(
+    date_from: str = Query(..., alias="from", description="YYYY-MM-DD"),
+    date_to: str = Query(..., alias="to", description="YYYY-MM-DD"),
+    principal: Principal = Depends(require_staff),
+    session: AsyncSession = Depends(get_db),
+) -> Envelope[list[TrendDayOut]]:
+    """Members present per day against the headcount of that same day."""
+    start, end = _parse_date(date_from), _parse_date(date_to)
+    if not 0 <= (end - start).days < MAX_TREND_DAYS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"'from' must not be after 'to', and the range is at most {MAX_TREND_DAYS} days",
+        )
+    tenant_id = tenant_id_of(principal)
+    tenant = await tenant_service.get_tenant(session, tenant_id)
+    cfg = TenantConfig.model_validate((tenant.config if tenant else None) or {})
+    rows = await report_service.attendance_trend(
+        session, start, end, cfg.attendance.timezone, tenant_id
+    )
+    return Envelope(data=[TrendDayOut(date=r.day, present=r.present, total=r.total) for r in rows])
 
 
 class DailyStatusOut(BaseModel):

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Copy, Link2, Plus, UserRoundCheck } from 'lucide-react'
+import { ChevronDown, ChevronUp, Link2, QrCode, Plus, UserRoundCheck } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { useToast } from '@/components/Toast'
 import { useI18n } from '@/store/i18nStore'
@@ -48,12 +49,12 @@ function sourceText(link: AttendanceLink, t: Translate): string {
 
 interface LinkRowProps {
   link: AttendanceLink
-  onCopy: () => void
+  onShare: () => void
   onRevoke: () => void
   busy: boolean
 }
 
-function LinkRow({ link, onCopy, onRevoke, busy }: LinkRowProps) {
+function LinkRow({ link, onShare, onRevoke, busy }: LinkRowProps) {
   const { t, locale } = useI18n()
   const state = linkState(link)
   const used = relativeTime(link.last_used_at, locale)
@@ -73,8 +74,8 @@ function LinkRow({ link, onCopy, onRevoke, busy }: LinkRowProps) {
       <span className={`ops-chip ${STATE_CHIP[state]}`}>{t(`links.state_${state}`)}</span>
       {state === 'active' && (
         <>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy} disabled={busy}>
-            <Copy size={14} /> {t('links.copy')}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onShare} disabled={busy}>
+            <QrCode size={14} /> {t('links.share')}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onRevoke} disabled={busy}>
             {t('links.revoke')}
@@ -92,8 +93,10 @@ function DeviceTokensCard() {
   const { data: config } = useTenantConfig()
   const setDeviceTokens = useSetDeviceTokens()
   const enabled = !!config?.kiosk?.device_tokens_enabled
+  const [confirming, setConfirming] = useState(false)
   const toggle = () =>
     setDeviceTokens.mutate(!enabled, {
+      onSettled: () => setConfirming(false),
       onSuccess: () => show(t(enabled ? 'links.devices_off_toast' : 'links.devices_on_toast'), 'success'),
       onError: (err) => show(err instanceof Error ? err.message : t('links.toggle_failed'), 'error'),
     })
@@ -105,8 +108,46 @@ function DeviceTokensCard() {
           <span className="ops-card-sub lnk-legacy-desc">{t('links.devices_desc')}</span>
         </span>
         <input type="checkbox" role="switch" className="enrol-switch" checked={enabled}
-          disabled={!config || setDeviceTokens.isPending} onChange={toggle} />
+          disabled={!config || setDeviceTokens.isPending} onChange={() => (enabled ? setConfirming(true) : toggle())} />
       </label>
+      {confirming && (
+        <ConfirmDialog title={t('links.devices_off_title')} message={t('links.devices_off_message')}
+          confirmLabel={t('links.devices_off_confirm')} busy={setDeviceTokens.isPending}
+          onConfirm={toggle} onCancel={() => setConfirming(false)} />
+      )}
+    </div>
+  )
+}
+
+interface LinkListProps {
+  links: AttendanceLink[]
+  isBusy: (id: string) => boolean
+  onShare: (id: string) => void
+  onRevoke: (link: AttendanceLink) => void
+}
+
+/** Working links first; revoked and expired ones stay folded away. */
+function LinkList({ links, isBusy, onShare, onRevoke }: LinkListProps) {
+  const { t } = useI18n()
+  const [showEnded, setShowEnded] = useState(false)
+  const active = links.filter((l) => linkState(l) === 'active')
+  const ended = links.filter((l) => linkState(l) !== 'active')
+  const row = (link: AttendanceLink) => (
+    <LinkRow key={link.id} link={link} busy={isBusy(link.id)}
+      onShare={() => onShare(link.id)} onRevoke={() => onRevoke(link)} />
+  )
+  return (
+    <div className="lnk-list">
+      {active.length === 0 && <div className="ops-card ops-card-pad ops-card-sub">{t('links.none_active')}</div>}
+      {active.map(row)}
+      {ended.length > 0 && (
+        <button type="button" className="btn btn-ghost btn-sm lnk-ended-toggle" aria-expanded={showEnded}
+          onClick={() => setShowEnded((v) => !v)}>
+          {showEnded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          {t(showEnded ? 'links.hide_ended' : 'links.show_ended', { count: ended.length })}
+        </button>
+      )}
+      {showEnded && ended.map(row)}
     </div>
   )
 }
@@ -115,6 +156,7 @@ export function AttendanceLinksPage() {
   const { t } = useI18n()
   const { show } = useToast()
   const [showForm, setShowForm] = useState(false)
+  const [revoking, setRevoking] = useState<AttendanceLink | null>(null)
   const [shown, setShown] = useState<{ link: AttendanceLinkCreated; reopened: boolean } | null>(null)
   const { data: links = [], isLoading, error } = useAttendanceLinks()
   const createLink = useCreateAttendanceLink()
@@ -127,10 +169,15 @@ export function AttendanceLinksPage() {
       onSuccess: (link) => { setShowForm(false); setShown({ link, reopened: false }) },
       onError: fail,
     })
-  const handleCopy = (id: string) =>
+  const handleShare = (id: string) =>
     revealLink.mutate(id, { onSuccess: (link) => setShown({ link, reopened: true }), onError: fail })
   const handleRevoke = (id: string) =>
-    revokeLink.mutate(id, { onSuccess: () => show(t('links.revoked_toast'), 'success'), onError: fail })
+    revokeLink.mutate(id, {
+      onSettled: () => setRevoking(null),
+      onSuccess: () => show(t('links.revoked_toast'), 'success'),
+      onError: fail,
+    })
+  const isBusy = (id: string) => [revokeLink, revealLink].some((m) => m.isPending && m.variables === id)
 
   return (
     <div className="ops-page lnk-page">
@@ -159,12 +206,7 @@ export function AttendanceLinksPage() {
             action={<button className="btn btn-primary" onClick={() => setShowForm(true)}>{t('links.create')}</button>} />
         </div>
       ) : (
-        <div className="lnk-list">
-          {links.map((link) => (
-            <LinkRow key={link.id} link={link} onCopy={() => handleCopy(link.id)} onRevoke={() => handleRevoke(link.id)}
-              busy={[revokeLink, revealLink].some((m) => m.isPending && m.variables === link.id)} />
-          ))}
-        </div>
+        <LinkList links={links} isBusy={isBusy} onShare={handleShare} onRevoke={setRevoking} />
       )}
 
       <div className="ops-section-label">{t('links.legacy_section')}</div>
@@ -172,6 +214,11 @@ export function AttendanceLinksPage() {
 
       {showForm && (
         <CreateLinkModal onSubmit={handleCreate} onCancel={() => setShowForm(false)} submitting={createLink.isPending} />
+      )}
+      {revoking && (
+        <ConfirmDialog title={t('links.revoke_title', { label: revoking.label })} message={t('links.revoke_message')}
+          confirmLabel={t('links.revoke_confirm')} busy={revokeLink.isPending}
+          onConfirm={() => handleRevoke(revoking.id)} onCancel={() => setRevoking(null)} />
       )}
       {shown && <LinkCreatedDialog link={shown.link} reopened={shown.reopened} onClose={() => setShown(null)} />}
     </div>

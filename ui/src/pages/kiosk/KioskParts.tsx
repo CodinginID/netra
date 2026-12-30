@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Camera, CameraOff, Eye, Settings, ShieldAlert, Volume2, VolumeX, WifiOff, XCircle } from 'lucide-react'
+import { Camera, CameraOff, Eye, LogOut, Settings, ShieldAlert, Volume2, VolumeX, WifiOff, XCircle } from 'lucide-react'
 import type { AttendanceResult, KioskError } from '@/api/kioskApi'
 import { useI18n } from '@/store/i18nStore'
 
@@ -53,9 +53,11 @@ interface TopBarProps {
   subtitle?: string
   /** Device-token setup; omitted on screens that need no setup. */
   onSetup?: () => void
+  /** Sign out; only on the signed-in user's own check-in screen. */
+  onSignOut?: () => void
 }
 
-export function KioskTopBar({ time, date, onSetup, t, subtitle }: TopBarProps) {
+export function KioskTopBar({ time, date, onSetup, onSignOut, t, subtitle }: TopBarProps) {
   return (
     <header className="kiosk-top">
       <div className="kiosk-top-brand">
@@ -73,6 +75,11 @@ export function KioskTopBar({ time, date, onSetup, t, subtitle }: TopBarProps) {
         {onSetup && (
           <button type="button" className="kiosk-setup-btn" onClick={onSetup} aria-label={t('kiosk.setup')} title={t('kiosk.setup')}>
             <Settings size={18} />
+          </button>
+        )}
+        {onSignOut && (
+          <button type="button" className="kiosk-setup-btn kiosk-signout-btn" onClick={onSignOut}>
+            <LogOut size={18} aria-hidden="true" /> {t('menu.sign_out')}
           </button>
         )}
       </div>

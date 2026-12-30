@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 
 interface PaginationProps {
@@ -28,17 +29,13 @@ export function Pagination({ page, limit, total, pages, onPageChange, onLimitCha
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span>{total} {t('pagination.items')}</span>
         {onLimitChange && (
-          <select
+          <Select
+            size="sm"
             value={limit}
-            onChange={(e) => onLimitChange(Number(e.target.value))}
-            className="field-input"
-            style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
-            aria-label={t('pagination.per_page_label')}
-          >
-            {limitOptions.map((n) => (
-              <option key={n} value={n}>{n} {t('pagination.per_page')}</option>
-            ))}
-          </select>
+            onChange={onLimitChange}
+            ariaLabel={t('pagination.per_page_label')}
+            options={limitOptions.map((n) => ({ value: n, label: `${n} ${t('pagination.per_page')}` }))}
+          />
         )}
       </div>
 

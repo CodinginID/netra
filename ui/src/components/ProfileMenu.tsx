@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, KeyRound, LogOut, Moon, Sun } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
+import { useMe } from '@/hooks/useMe'
 import { useI18n } from '@/store/i18nStore'
 
 function initials(src?: string | null): string {
@@ -32,7 +33,7 @@ export function ProfileMenu({
   onLogout: () => void
 }) {
   const role = useAuthStore((s) => s.role)
-  const username = useAuthStore((s) => s.username)
+  const { data: me } = useMe()
   const theme = useThemeStore((s) => s.theme)
   const toggleTheme = useThemeStore((s) => s.toggle)
   const isDark = theme === 'dark'
@@ -57,7 +58,9 @@ export function ProfileMenu({
     }
   }, [open])
 
-  const name = roleLabel(role)
+  // Until the profile loads (or if it fails) show the role, never the raw user id.
+  const name = me?.full_name || roleLabel(role)
+  const sub = me ? [roleLabel(role), me.email].filter(Boolean).join(' · ') : ''
 
   return (
     <div className="profile-menu" ref={ref}>
@@ -79,7 +82,7 @@ export function ProfileMenu({
             <span className="profile-avatar lg">{initials(name)}</span>
             <div style={{ minWidth: 0 }}>
               <div className="profile-name">{name}</div>
-              {username && <div className="profile-sub" title={username}>{username}</div>}
+              {sub && <div className="profile-sub" title={sub}>{sub}</div>}
             </div>
           </div>
 

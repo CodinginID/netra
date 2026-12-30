@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Trash2, X } from 'lucide-react'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import type { ApiKeyOut, ApiKeyCreated } from '@/api/adminApi'
@@ -69,9 +70,8 @@ export function AddOriginModal({
           {keys.length > 1 && (
             <div className="field">
               <label htmlFor="int-origin-key">{t('integration.origin_key_label')}</label>
-              <select id="int-origin-key" className="field-input" value={keyId} onChange={(e) => setKeyId(e.target.value)}>
-                {keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-              </select>
+              <Select id="int-origin-key" value={keyId} onChange={setKeyId}
+                options={keys.map((k) => ({ value: k.id, label: k.name }))} />
             </div>
           )}
           <div className="field">
@@ -209,12 +209,13 @@ export function CreateKeyModal({
 
           <div className="field">
             <label htmlFor="key-expiry">{t('integration.expiry_label')}</label>
-            <select id="key-expiry" className="field-input" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
-              <option value="">{t('integration.expiry_none')}</option>
-              <option value="30">{t('integration.expiry_30')}</option>
-              <option value="90">{t('integration.expiry_90')}</option>
-              <option value="365">{t('integration.expiry_365')}</option>
-            </select>
+            <Select id="key-expiry" value={expiry} onChange={setExpiry}
+              options={[
+                { value: '', label: t('integration.expiry_none') },
+                { value: '30', label: t('integration.expiry_30') },
+                { value: '90', label: t('integration.expiry_90') },
+                { value: '365', label: t('integration.expiry_365') },
+              ]} />
           </div>
 
           <OriginsField origins={origins} onChange={setOrigins} />

@@ -12,6 +12,14 @@ export interface AuthTokens {
   role: Role
 }
 
+/** The signed-in user's own profile (GET /auth/me). */
+export interface Me {
+  id: string
+  full_name: string
+  email: string | null
+  role: Role
+}
+
 export interface LoginRequest {
   email: string
   password: string

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import type { UserOut, UserCreate, UserUpdate } from '@/api/adminApi'
 
@@ -66,12 +67,16 @@ export function CreateUserModal({
           </div>
           <div className="field">
             <label htmlFor="create-role">{t('users.role_label')}</label>
-            <select id="create-role" className="field-input" value={form.role}
-              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-              <option value="end_user">{t('users.role_employee_student')}</option>
-              <option value="supervisor">{t('users.role_supervisor')}</option>
-              <option value="tenant_admin">{t('users.role_admin_option')}</option>
-            </select>
+            <Select
+              id="create-role"
+              value={form.role ?? 'end_user'}
+              onChange={(role) => setForm((f) => ({ ...f, role }))}
+              options={[
+                { value: 'end_user', label: t('users.role_employee_student') },
+                { value: 'supervisor', label: t('users.role_supervisor') },
+                { value: 'tenant_admin', label: t('users.role_admin_option') },
+              ]}
+            />
           </div>
 
           {!isStaff && (
@@ -186,12 +191,16 @@ export function EditUserModal({
           </div>
           <div className="field">
             <label htmlFor="edit-role">{t('users.role_label')}</label>
-            <select id="edit-role" className="field-input" value={form.role}
-              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
-              <option value="end_user">{t('users.role_employee')}</option>
-              <option value="supervisor">{t('users.role_supervisor')}</option>
-              <option value="tenant_admin">{t('users.role_admin')}</option>
-            </select>
+            <Select
+              id="edit-role"
+              value={form.role ?? 'end_user'}
+              onChange={(role) => setForm((f) => ({ ...f, role }))}
+              options={[
+                { value: 'end_user', label: t('users.role_employee') },
+                { value: 'supervisor', label: t('users.role_supervisor') },
+                { value: 'tenant_admin', label: t('users.role_admin') },
+              ]}
+            />
           </div>
           {error && <div className="error-banner">{error}</div>}
           <div className="modal-footer">

@@ -9,9 +9,11 @@ import type {
   DeviceOut,
   OnboardingStatus,
   ScheduleOut,
+  TrendDay,
   UserOut,
   UserRecap,
 } from '@/api/adminApi'
+import type { AttendanceLink } from '@/api/attendanceLinksApi'
 import { at, day, minutesAgo } from './time'
 
 export const TENANT_ID = 't-sinar-jaya'
@@ -185,3 +187,31 @@ export const onboarding: OnboardingStatus = {
   completed: true,
   steps: { welcome: true, schedule: true, device: true, users: true, test: true },
 }
+
+/** Hadir / jumlah anggota per hari, 7 hari terakhir. */
+export const attendanceTrend: TrendDay[] = [6, 6, 7, 5, 0, 7, 6].map((present, i) => ({
+  date: day(i - 6),
+  present,
+  total: i < 3 ? 7 : 8,
+}))
+
+const link = (id: string, label: string, extra: Partial<AttendanceLink> = {}): AttendanceLink => ({
+  id,
+  label,
+  expires_at: null,
+  revoked_at: null,
+  last_used_at: minutesAgo(12),
+  created_at: at(-20, 9),
+  source: 'dashboard',
+  api_key_id: null,
+  created_by_name: 'Dewi Lestari',
+  token_available: true,
+  ...extra,
+})
+
+export const attendanceLinks: AttendanceLink[] = [
+  link('l-1', 'Gerbang depan'),
+  link('l-2', 'Lobi lantai 2', { source: 'api', created_by_name: 'HRIS Sinar Jaya', expires_at: at(24, 9) }),
+  link('l-3', 'Acara tahunan', { revoked_at: at(-3, 16), last_used_at: at(-3, 15) }),
+  link('l-4', 'Pos satpam lama', { expires_at: at(-9, 9), last_used_at: null }),
+]

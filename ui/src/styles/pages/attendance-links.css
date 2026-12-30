@@ -4,6 +4,9 @@
 .lnk-main { flex: 1; min-width: 0; }
 .lnk-main .ops-card-sub { overflow-wrap: anywhere; }
 .lnk-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+.lnk-ended-toggle { align-self: flex-start; }
+.lnk-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 13px; color: var(--color-text-secondary); text-align: center; }
+.lnk-qr svg { border-radius: var(--radius-md); }
 .lnk-legacy-desc { display: block; margin-top: 4px; }
 
 @media (max-width: 640px) {

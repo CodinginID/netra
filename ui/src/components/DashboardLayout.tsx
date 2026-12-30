@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+import { useMe } from '@/hooks/useMe'
 import { useI18n } from '@/store/i18nStore'
 import { NotificationBell } from '@/components/NotificationBell'
 import { ProfileMenu } from '@/components/ProfileMenu'
@@ -51,8 +52,8 @@ export function DashboardLayout({
 
   const current = activeLeaf(nav, location.pathname)
   const pageTitle = current ? t(current.labelKey) : title
-  // The token only carries the user id, so the role is the friendliest label we have.
-  const who = roleLabel(role)
+  const { data: me } = useMe()
+  const who = me?.full_name || roleLabel(role)
 
   function handleLogout() {
     logout()
@@ -82,7 +83,9 @@ export function DashboardLayout({
           <span className="sidebar-avatar" aria-hidden>{initials(who)}</span>
           <div className="sidebar-who">
             <div className="sidebar-who-name" title={who}>{who}</div>
-            {tone === 'dark' && <div className="sidebar-who-role">Netra {t('menu.platform')}</div>}
+            {(me || tone === 'dark') && (
+              <div className="sidebar-who-role">{me ? roleLabel(role) : `Netra ${t('menu.platform')}`}</div>
+            )}
           </div>
           <button
             type="button"

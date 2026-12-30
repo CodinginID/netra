@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/components/Toast'
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import { useInvoices } from '@/hooks/useApiQueries'
 import { useUpdateInvoice } from '@/hooks/useApiMutations'
@@ -87,20 +88,19 @@ export function InvoicesPage() {
             { value: 'void', label: t('invoice.status.void') },
           ]}
         />
-        <select
-          className="bl-select"
+        <Select
+          size="sm"
           value={tenantId}
-          onChange={(e) => {
-            setTenantId(e.target.value)
+          onChange={(id) => {
+            setTenantId(id)
             setPage(1)
           }}
-          aria-label={t('billing_page.filter_tenant')}
-        >
-          <option value="">{t('billing_page.all_tenants')}</option>
-          {tenants.map((tn) => (
-            <option key={tn.id} value={tn.id}>{tn.name}</option>
-          ))}
-        </select>
+          ariaLabel={t('billing_page.filter_tenant')}
+          options={[
+            { value: '', label: t('billing_page.all_tenants') },
+            ...tenants.map((tn) => ({ value: tn.id, label: tn.name })),
+          ]}
+        />
       </div>
 
       <div className="sa-card sa-table-card bl-table">

@@ -47,6 +47,7 @@ export const queryKeys = {
   onboarding: (tenantId?: TenantScope) =>
     (tenantId === undefined ? ['onboarding'] : ['onboarding', { tenantId }]) as readonly unknown[],
   dailyReport: (date: string, tenantId?: TenantScope) => ['dailyReport', date, { tenantId }] as readonly unknown[],
+  attendanceTrend: (from: string, to: string, tenantId?: TenantScope) => ['dailyReport', 'trend', from, to, { tenantId }] as readonly unknown[],
   dailyStatus: (date: string, tenantId?: TenantScope) => ['dailyStatus', date, { tenantId }] as readonly unknown[],
   // --- Billing (platform-wide unless scoped) ---
   billing: (kind: 'plans' | 'subscriptions' | 'invoices' | 'usage' | 'summary' | 'usage-by-tenant', params?: Record<string, unknown>) =>
@@ -208,6 +209,17 @@ export function useDailyReport(date: string) {
   return useQuery({
     queryKey: queryKeys.dailyReport(date, tenantId),
     queryFn: () => withTenantScope(tenantId, () => api.dailyReport(token!, date)),
+    enabled: !!token,
+  })
+}
+
+/** Present / headcount per day for `from`..`to` (inclusive). */
+export function useAttendanceTrend(from: string, to: string) {
+  const token = useAuthStore((s) => s.accessToken)
+  const tenantId = useTenantScope()
+  return useQuery({
+    queryKey: queryKeys.attendanceTrend(from, to, tenantId),
+    queryFn: () => withTenantScope(tenantId, () => api.attendanceTrend(token!, from, to)),
     enabled: !!token,
   })
 }

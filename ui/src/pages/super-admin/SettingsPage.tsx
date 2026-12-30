@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select'
 import { useI18n } from '@/store/i18nStore'
 import { useAuthStore } from '@/store/authStore'
 import { useTenantContext } from '@/hooks/useTenantContext'
@@ -27,15 +28,15 @@ export function SettingsPage() {
             <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 8px' }}>
               {t('settings.language_desc')}
             </p>
-            <select
+            <Select
               id="locale-select"
-              className="field-input"
               value={locale}
-              onChange={(e) => setLocale(e.target.value as 'id' | 'en')}
-            >
-              <option value="id">{t('settings.language_id')}</option>
-              <option value="en">{t('settings.language_en')}</option>
-            </select>
+              onChange={setLocale}
+              options={[
+                { value: 'id', label: t('settings.language_id') },
+                { value: 'en', label: t('settings.language_en') },
+              ]}
+            />
           </div>
         </div>
       </div>

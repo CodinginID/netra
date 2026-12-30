@@ -1,6 +1,7 @@
 /* Pengganti backend untuk mockup: setiap fetch ke API Netra dijawab dari data
    contoh. Permintaan yang tidak dikenali dijawab 404 dan dicatat di console —
    tidak pernah diteruskan ke server asli. */
+import { useAuthStore } from '@/store/authStore'
 import * as P from './fixtures/platform'
 import * as T from './fixtures/tenant'
 import { day } from './fixtures/time'
@@ -48,6 +49,13 @@ function login(body: string | null): Reply {
   return ok({ access_token: fakeJwt(email), refresh_token: 'mockup', role, token_type: 'bearer' })
 }
 
+/** Profil akun contoh sesuai peran yang sedang dirender. */
+function me() {
+  const { role, username } = useAuthStore.getState()
+  const full_name = role === 'super_admin' ? 'Budi Santoso' : 'Dewi Lestari'
+  return { id: username, full_name, email: username, role }
+}
+
 /** GET routes — urutan penting: yang spesifik sebelum yang berparameter. */
 const GET: Array<[RegExp, Handler]> = [
   [/^\/users\/trash$/, (u) => page(T.trashedUsers, u)],
@@ -65,6 +73,11 @@ const GET: Array<[RegExp, Handler]> = [
   }],
   [/^\/attendance$/, (u) => page(byField(T.attendance, u, 'user_id'), u)],
   [/^\/reports\/attendance\/daily$/, (u) => ok(T.dailyRecap(u.searchParams.get('date') ?? day()))],
+  [/^\/reports\/attendance\/trend$/, () => ok(T.attendanceTrend)],
+  [/^\/auth\/me$/, () => ok(me())],
+  [/^\/attendance-links\/[^/]+\/token$/, () => ok({ ...T.attendanceLinks[0], token: 'ntr_att_contoh_5f2d9b7c41' })],
+  [/^\/attendance-links$/, () => ok(T.attendanceLinks)],
+  [/^\/tenants\/me\/config$/, () => ok({ kiosk: { device_tokens_enabled: true } })],
   [/^\/reports\/attendance\/status$/, () => ok(T.dailyStatus)],
   [/^\/api-keys\/scopes$/, () => ok(T.apiScopes)],
   [/^\/api-keys$/, () => ok(T.apiKeys)],

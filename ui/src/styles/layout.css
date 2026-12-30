@@ -1017,21 +1017,17 @@
   color: var(--color-warning, #f59e0b);
   flex-shrink: 0;
 }
+.tenant-context-switcher { position: relative; min-width: 0; }
 .tenant-context-name {
-  font-weight: 700;
-  color: var(--color-text);
-  white-space: nowrap;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: inherit;
-  font-family: inherit;
-  padding: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 100%; min-width: 0; padding: 5px 8px;
+  border: none; border-radius: var(--radius-sm); background: none;
+  font: inherit; font-weight: 700; color: var(--color-text); white-space: nowrap; cursor: pointer;
+  transition: background 0.15s;
 }
-.tenant-context-name:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--color-brand);
-}
+.tenant-context-name:hover, .tenant-context-name[aria-expanded='true'] { background: var(--color-brand-light); }
+.tenant-context-name svg { flex-shrink: 0; color: var(--color-text-muted); transition: transform 0.15s ease; }
+.tenant-context-name[aria-expanded='true'] svg { transform: rotate(180deg); color: var(--color-brand); }
 .tenant-context-badge {
   font-size: 11px;
   font-weight: 700;
@@ -1046,44 +1042,26 @@
   background: rgba(220, 38, 38, 0.12);
   color: #dc2626;
 }
+/* Same look as the shared dropdown list (select.css), plus search and avatars. */
 .tenant-context-switcher-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 50;
-  width: 240px;
-  max-width: 90vw;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
-  overflow: hidden;
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 50;
+  width: 300px; max-width: calc(100vw - 110px); overflow: hidden;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+  animation: profileMenuIn 0.14s ease-out;
 }
-.tenant-context-switcher-list {
-  max-height: 260px;
-  overflow-y: auto;
-  padding: 0.25rem;
-}
+.tenant-context-switcher-list { max-height: 280px; overflow-y: auto; padding: 6px; }
 .tenant-context-switcher-item {
-  display: block;
-  width: 100%;
-  padding: 0.5rem 0.7rem;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  text-align: left;
-  color: var(--color-text);
-  font-size: 0.85rem;
-  font-weight: 600;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 42px; padding: 7px 10px;
+  border: none; border-radius: var(--radius-sm); background: none;
+  font-size: 0.875rem; font-weight: 500; color: var(--color-text); text-align: left; white-space: nowrap; cursor: pointer;
 }
-.tenant-context-switcher-item:hover {
-  background: var(--color-bg);
-}
-.tenant-context-switcher-item.active {
-  background: rgba(124, 58, 237, 0.08);
-  color: var(--color-brand);
-}
+.tenant-context-switcher-item:hover,
+.tenant-context-switcher-item:focus-visible,
+.tenant-context-switcher-item.active { background: var(--color-brand-light); outline: none; }
+.tenant-context-switcher-item.active { font-weight: 600; }
+.tenant-context-switcher-item > svg { flex-shrink: 0; color: var(--color-brand); }
 
 /* ── Progress bar ── */
 .progress-track {

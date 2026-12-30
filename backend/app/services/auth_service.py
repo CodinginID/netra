@@ -84,6 +84,14 @@ async def refresh_tokens(session: AsyncSession, *, refresh_token: str) -> TokenR
     return _issue_tokens(user)
 
 
+async def current_user(session: AsyncSession, *, user_id: str) -> User:
+    """Load the authenticated user's own row; deleted or inactive users are rejected."""
+    user = await session.get(User, user_id)
+    if user is None or not user.is_active or user.deleted_at is not None:
+        raise AuthError("Invalid or expired token")
+    return user
+
+
 async def change_password(
     session: AsyncSession, *, user_id: str, old_password: str, new_password: str
 ) -> None:

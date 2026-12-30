@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Download, ListChecks } from 'lucide-react'
 import { exportAttendanceUrl, listTenants, type AttendanceOut } from '@/api/adminApi'
 import { readApiError } from '@/api/apiError'
-import { queryKeys, useAttendance, useDailyStatus, useOnboardingStatus } from '@/hooks/useApiQueries'
+import { queryKeys, useAttendance, useAttendanceTrend, useDailyStatus, useOnboardingStatus } from '@/hooks/useApiQueries'
+import { useMe } from '@/hooks/useMe'
 import { useAuthStore } from '@/store/authStore'
 import { localeTag, useI18n } from '@/store/i18nStore'
 import { useToast } from '@/components/Toast'
@@ -20,7 +21,6 @@ import {
   lastDays,
   localDay,
   longToday,
-  presentCount,
   useDailyReports,
   weekdayShort,
   type Tone,
@@ -63,7 +63,7 @@ export function TenantAdminHomePage() {
   const { t, locale } = useI18n()
   const { show } = useToast()
   const token = useAuthStore((s) => s.accessToken)
-  const username = useAuthStore((s) => s.username)
+  const { data: me } = useMe()
   const today = localDay()
   const base = tenantId ? `/admin/tenants/${tenantId}` : '/tenant'
 
@@ -73,8 +73,8 @@ export function TenantAdminHomePage() {
   const { data: onboarding } = useOnboardingStatus()
 
   const days = useMemo(() => lastDays(7), [today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const reports = useDailyReports(days)
-  const todayReport = reports[reports.length - 1]?.data
+  const { data: trend } = useAttendanceTrend(days[0], today)
+  const todayReport = useDailyReports([today])[0]?.data
 
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
@@ -96,13 +96,14 @@ export function TenantAdminHomePage() {
     .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime())
     .slice(0, 4)
 
-  const bars = days.map((day, i) => {
-    const value = pct(presentCount(reports[i]?.data), total)
+  const bars = days.map((day) => {
+    const point = trend?.find((d) => d.date === day)
+    const value = pct(point?.present ?? 0, point?.total ?? 0)
     return {
       key: day,
       label: weekdayShort(day, locale),
       value,
-      caption: reports[i]?.data ? `${value}%` : '–',
+      caption: point?.total ? `${value}%` : '–',
       today: day === today,
     }
   })
@@ -135,7 +136,7 @@ export function TenantAdminHomePage() {
     )
   }
 
-  const greeting = t(greetingKey(), { name: username ?? '' }).replace(/,\s*$/, '')
+  const greeting = t(greetingKey(), { name: me?.full_name ?? '' }).replace(/,\s*$/, '')
   const loading = rosterLoading
   const dash = (n: number) => (loading ? '–' : n)
 
@@ -193,10 +194,25 @@ export function TenantAdminHomePage() {
           <div className="th-mhead-greet">{greeting}</div>
           <div className="th-mhead-title">{tenant?.name ?? longToday(locale)}</div>
         </div>
-        <Avatar name={tenant?.name ?? username ?? 'N'} />
+        <Avatar name={tenant?.name ?? me?.full_name ?? 'N'} />
       </div>
 
-      <div className="th-top">
+      {!rosterLoading && roster && total === 0 && (
+        <div className="sa-card">
+          <EmptyState
+            icon="users"
+            title={t('tenant_home.no_members')}
+            description={t('tenant_home.no_members_desc')}
+            action={
+              <button type="button" className="btn btn-primary" onClick={() => navigate(`${base}/users`)}>
+                {t('tenant_home.add_members')}
+              </button>
+            }
+          />
+        </div>
+      )}
+
+      {!(roster && total === 0) && <div className="th-top">
         <div className="sa-card th-hero" role="region" aria-label={t('tenant_home.today_attendance')} aria-live="polite">
           <div className="th-hero-top">
             <span>{t('tenant_home.today_attendance')}</span>
@@ -231,7 +247,7 @@ export function TenantAdminHomePage() {
             onClick={() => openStatus('absent')}
           />
         </div>
-      </div>
+      </div>}
 
       <div className="th-main">
         <div className="sa-card sa-card-pad">

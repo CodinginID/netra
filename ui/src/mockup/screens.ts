@@ -34,6 +34,7 @@ export const SCREENS: Screen[] = [
   { ...TENANT, id: 'tenant-attendance', title: 'Absensi', path: '/tenant/attendance', note: 'Riwayat lengkap untuk audit dan ekspor; filter dalam satu kartu di atas tabel.' },
   { ...TENANT, id: 'tenant-users', title: 'Pengguna', path: '/tenant/users', note: 'Status wajah jadi kolom sendiri; tombol Enrol hanya untuk yang belum terdaftar; aksi lain di menu ⋯. Di HP: kartu + bottom sheet.' },
   { ...TENANT, id: 'tenant-enroll', title: 'Enrol wajah', path: '/tenant/enrollment', note: 'Tiga langkah: pilih pengguna, rekam tiga sudut, persetujuan. Kamera jadi pusat layar; kamera di mockup berupa gambar diam.' },
+  { ...TENANT, id: 'tenant-links', title: 'Link absensi', path: '/tenant/attendance-links', note: 'Link aktif di atas, yang sudah berakhir dilipat. Bagikan membuka kode QR; mencabut link selalu minta konfirmasi.' },
   { ...TENANT, id: 'tenant-devices', title: 'Perangkat', path: '/tenant/devices', note: 'Kartu dengan status dan kapan terakhir aktif. Aksi token: lihat, reset, cabut, pulihkan.' },
   { ...TENANT, id: 'tenant-schedules', title: 'Jadwal', path: '/tenant/schedules', note: 'Jam kerja, hari kerja, dan toleransi dalam sekali lihat. Shift harian dan Sesi.' },
   { ...TENANT, id: 'tenant-integration', title: 'Integrasi', path: '/tenant/integration', note: 'API key, origin embed, dan panduan di satu halaman; masa berlaku key langsung terlihat.' },

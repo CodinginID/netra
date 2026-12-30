@@ -73,6 +73,15 @@ class DailyStatus:
     check_out_at: datetime | None
 
 
+@dataclass
+class TrendDay:
+    """Members present on one local day, against the headcount of that same day."""
+
+    day: date
+    present: int
+    total: int
+
+
 def _day_bounds(day: date) -> tuple[datetime, datetime]:
     """Inclusive start / exclusive end (UTC) covering a single calendar day."""
     start = datetime.combine(day, time.min, tzinfo=UTC)
@@ -189,6 +198,65 @@ async def export_rows(
     return rows
 
 
+def _zone(tz_name: str) -> tzinfo:
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        return UTC
+
+
+async def attendance_trend(
+    session: AsyncSession, start_day: date, end_day: date, tz_name: str, tenant_id: str
+) -> list[TrendDay]:
+    """Present / headcount per tenant-local day in ``[start_day, end_day]``.
+
+    The headcount is the members who existed on that day, not today's roster, so
+    past percentages do not move when members join or leave. Deactivation has no
+    timestamp: a deactivated member counts only on days they checked in.
+    """
+    tz = _zone(tz_name)
+    days = [start_day + timedelta(days=i) for i in range((end_day - start_day).days + 1)]
+    start = datetime.combine(start_day, time.min, tzinfo=tz)
+    end = datetime.combine(end_day + timedelta(days=1), time.min, tzinfo=tz)
+
+    members = (
+        await session.execute(
+            select(User.id, User.created_at, User.deleted_at, User.is_active).where(
+                User.tenant_id == tenant_id, User.role == Role.end_user, User.created_at < end
+            )
+        )
+    ).all()
+    check_ins = (
+        await session.execute(
+            select(AttendanceRecord.user_id, AttendanceRecord.occurred_at)
+            .join(User, User.id == AttendanceRecord.user_id)
+            .where(
+                AttendanceRecord.tenant_id == tenant_id,
+                AttendanceRecord.deleted_at.is_(None),
+                AttendanceRecord.type == AttendanceType.check_in,
+                AttendanceRecord.occurred_at >= start,
+                AttendanceRecord.occurred_at < end,
+                User.role == Role.end_user,
+            )
+        )
+    ).all()
+
+    present: dict[date, set[str]] = {d: set() for d in days}
+    for user_id, occurred_at in check_ins:
+        present[occurred_at.astimezone(tz).date()].add(user_id)
+
+    trend: list[TrendDay] = []
+    for d in days:
+        day_end = datetime.combine(d + timedelta(days=1), time.min, tzinfo=tz)
+        headcount = {
+            user_id
+            for user_id, created_at, deleted_at, is_active in members
+            if is_active and created_at < day_end and (deleted_at is None or deleted_at >= day_end)
+        }
+        trend.append(TrendDay(day=d, present=len(present[d]), total=len(headcount | present[d])))
+    return trend
+
+
 async def daily_status(
     session: AsyncSession, day: date, tz_name: str = "Asia/Jakarta", tenant_id: str | None = None
 ) -> list[DailyStatus]:
@@ -198,10 +266,7 @@ async def daily_status(
     full roster against the day's records, so users who never showed up appear as
     'absent'. The day window is the tenant's local calendar day.
     """
-    try:
-        tz: tzinfo = ZoneInfo(tz_name)
-    except Exception:
-        tz = UTC
+    tz = _zone(tz_name)
     day_start = datetime(day.year, day.month, day.day, tzinfo=tz)
     day_end = day_start + timedelta(days=1)
 
