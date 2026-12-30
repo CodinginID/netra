@@ -12,6 +12,24 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-30',
+    notes: {
+      id: [
+        'Menu Link Absensi: absen dari tablet atau HP mana pun tanpa token perangkat',
+        'Link absensi bisa tanpa batas waktu, disalin ulang, dan dicabut kapan saja',
+        'Aplikasi klien dapat membuat dan mengelola link absensi lewat API integrasi',
+        'Anggota yang sudah login bisa absen mandiri dengan verifikasi wajah',
+      ],
+      en: [
+        'Attendance Links menu: check in from any tablet or phone without a device token',
+        'Attendance links can have no expiry, be copied again, and be revoked at any time',
+        'Client apps can create and manage attendance links through the integration API',
+        'Signed-in members can check in on their own with face verification',
+      ],
+    },
+  },
+  {
     version: '0.1.0',
     date: '2026-11-03',
     notes: {
